@@ -14,5 +14,15 @@
 body { margin: 0; min-width: 320px; font-size: 16px; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
+body {
+  background: linear-gradient(180deg, #eef6f8 0, #f6f5f0 240px);
+}
+::selection {
+  background: #b9d9e3;
+  color: #102a43;
+}
+img {
+  image-rendering: auto;
+}
 .leaflet-container { z-index: 0; font: inherit; }
 .focus-ring:focus-visible { outline: 3px solid #85b8c9; outline-offset: 2px; }
