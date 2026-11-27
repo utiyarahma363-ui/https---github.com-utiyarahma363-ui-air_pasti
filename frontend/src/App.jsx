@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, BadgeCheck, Box, ChartNoAxesCombined, Droplets,
-  Heart, LogIn, LogOut, MapPin, Menu, MessageCircle, PackageCheck,
-  Search, ShieldCheck, ShoppingBag, Store, Truck, X
+  FlaskConical, Heart, LogIn, LogOut, MapPin, Menu, MessageCircle, PackageCheck,
+  Search, ShieldCheck, ShoppingBag, Store, TriangleAlert, Truck, X
 } from 'lucide-react';
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import { api, apiUrl } from './api';
 import BuyerHighlights from './features/buyer/BuyerHighlights';
 import SellerSalesReport from './features/seller/SalesReport';
 import AdminSalesReport from './features/admin/SalesReport';
+import CrisisReport from './features/public/CrisisReport';
+import WaterQuality from './features/public/WaterQuality';
 import { optimizeProductImage } from './features/shared/image';
 
 const money = (value) => new Intl.NumberFormat('id-ID', {
@@ -133,11 +135,11 @@ function ProductCard({ product, user, onOrder, onWishlist, onChat }) {
       {user?.role === 'pembeli' && <button aria-label="Simpan ke wishlist" className="focus-ring absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white text-rose-500 shadow-sm" onClick={() => onWishlist(product)}><Heart size={17} /></button>}
     </div>
     <div className="flex flex-1 flex-col p-4">
-      <div className="flex items-start justify-between gap-2"><h3 className="font-bold leading-snug text-prussian">{product.name}</h3><BadgeCheck size={18} className="shrink-0 text-emerald-700" aria-label="Depot terverifikasi" /></div>
+      <div className="flex items-start justify-between gap-2"><h3 className="font-bold leading-snug text-prussian">{product.name}</h3>{product.seller_name?.includes('(Demo)') ? <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">DEMO</span> : <BadgeCheck size={18} className="shrink-0 text-emerald-700" aria-label="Depot terverifikasi" />}</div>
       <p className="mt-1 text-sm text-slate-500">{product.seller_name} · {product.kecamatan}</p>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-slate-600">{product.description || 'Produk air bersih dari depot mitra Bangka.'}</p>
-      <div className="mt-auto pt-4"><div className="flex items-end justify-between gap-2"><div><p className="text-xl font-bold text-[#e86b45]">{money(price)}</p><p className="text-xs text-slate-500">{product.unit} · stok {product.stock}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span></div>
-      <div className="mt-3 grid grid-cols-2 gap-2"><Button onClick={() => onOrder(product)} disabled={product.stock < 1} className="bg-[#e86b45] hover:bg-[#d85d38]"><ShoppingBag size={16} />Pesan</Button>{user?.role === 'pembeli' && <Button variant="secondary" onClick={() => onChat(product)}><MessageCircle size={16} />Chat</Button>}</div></div>
+      <div className="mt-auto pt-4"><div className="flex items-end justify-between gap-2"><div><p className="text-xl font-bold text-aqua-600">{money(price)}</p><p className="text-xs text-slate-500">{product.unit} · stok {product.stock}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span></div>
+      <div className="mt-3 grid grid-cols-2 gap-2"><Button onClick={() => onOrder(product)} disabled={product.stock < 1} className="bg-aqua-600 text-prussian hover:bg-aqua-500"><ShoppingBag size={16} />Pesan</Button>{user?.role === 'pembeli' && <Button variant="secondary" onClick={() => onChat(product)}><MessageCircle size={16} />Chat</Button>}</div></div>
     </div>
     </div>
   </article>;
@@ -421,7 +423,13 @@ export default function App() {
   function signOut() {
     localStorage.removeItem('air_pasti_token'); setUser(null); setDashboard(null); setPage('peta'); setNotice('Anda telah keluar.');
   }
-  const nav = [{ id: 'peta', label: 'Peta air', icon: MapPin }, { id: 'katalog', label: 'Katalog', icon: Store }, ...(user ? [{ id: 'dashboard', label: 'Dashboard', icon: user.role === 'admin' ? ShieldCheck : user.role === 'penjual' ? Box : ShoppingBag }] : [])];
+  const nav = [
+    { id: 'peta', label: 'Peta air', icon: MapPin },
+    { id: 'katalog', label: 'Belanja', icon: Store },
+    { id: 'kualitas', label: 'Kualitas', icon: FlaskConical },
+    { id: 'lapor', label: 'Lapor krisis', icon: TriangleAlert },
+    ...(user ? [{ id: 'dashboard', label: 'Dashboard', icon: user.role === 'admin' ? ShieldCheck : user.role === 'penjual' ? Box : ShoppingBag }] : [])
+  ];
 
   return <div className="min-h-screen bg-transparent">
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur"><div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
@@ -455,12 +463,14 @@ export default function App() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><select aria-label="Metode pembayaran" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">Semua pembayaran</option><option value="transfer_bank">Transfer</option><option value="qris">QRIS</option><option value="e_wallet">Dompet digital</option><option value="cod">COD</option></select><select aria-label="Metode pengiriman" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={delivery} onChange={(e) => setDelivery(e.target.value)}><option value="">Semua pengiriman</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select><select aria-label="Tipe penjual" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={sellerType} onChange={(e) => setSellerType(e.target.value)}><option value="">Semua tipe penjual</option><option value="depot_isi_ulang">Depot isi ulang</option><option value="amdk">AMDK</option><option value="pengeboran">Pengeboran</option><option value="filter">Filter air</option></select></div>
         {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={(item) => user?.role === 'pembeli' ? setSelectedProduct(item) : user ? setNotice('Checkout hanya tersedia untuk akun pembeli.') : setShowAuth(true)} onWishlist={saveWishlist} onChat={(product) => user ? setChatProduct({ id_user: product.seller_id, name: product.seller_name, currentUserId: user.id_user }) : setShowAuth(true)} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk aktif</h2><p className="mt-1 text-sm text-slate-500">Produk muncul setelah depot terverifikasi dan menambahkan katalog.</p></Panel>}
       </div>}
+      {page === 'kualitas' && <WaterQuality depots={depots} />}
+      {page === 'lapor' && <CrisisReport onNotice={setNotice} />}
       {page === 'dashboard' && user && <Dashboard user={user} data={dashboard} refresh={refreshDashboard} setNotice={setNotice} onBrowse={() => setPage('katalog')} onOpenChat={(target) => setChatProduct({ ...target, currentUserId: user.id_user })} />}
       {page === 'dashboard' && !user && <Panel className="py-14 text-center"><ShieldCheck className="mx-auto text-muted" size={34} /><h2 className="mt-3 text-xl font-bold text-prussian">Masuk untuk membuka dashboard</h2><Button className="mt-4" onClick={() => setShowAuth(true)}>Masuk atau daftar</Button></Panel>}
     </main>
     <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><span>© AIR PASTI · Informasi dan layanan air bersih Bangka</span><span>Informasi kualitas air memerlukan pengujian resmi dan pembaruan rutin.</span></div></footer>
-    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-slate-200 bg-white/95 px-3 py-2 shadow-[0_-6px_20px_rgba(16,42,67,0.08)] backdrop-blur md:hidden">
-      {nav.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setPage(id)} className={`focus-ring flex flex-col items-center gap-1 rounded-lg py-1 text-[11px] font-semibold ${page === id ? 'text-[#e86b45]' : 'text-slate-500'}`}><Icon size={19} />{label}</button>)}
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid border-t border-slate-200 bg-white/95 px-2 py-2 shadow-[0_-6px_20px_rgba(16,42,67,0.08)] backdrop-blur md:hidden" style={{ gridTemplateColumns: `repeat(${nav.length}, minmax(0, 1fr))` }}>
+      {nav.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => setPage(id)} className={`focus-ring flex flex-col items-center gap-1 rounded-lg py-1 text-[11px] font-semibold ${page === id ? 'text-aqua-600' : 'text-slate-500'}`}><Icon size={19} />{label}</button>)}
     </nav>
 
     {showAuth && <AuthDialog onClose={() => setShowAuth(false)} onSignedIn={(next) => { setUser(next); setPage('dashboard'); refreshDashboard(); }} />}

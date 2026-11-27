@@ -80,7 +80,7 @@ export default function SalesReport({ title }) {
         <p className="text-sm font-semibold text-prussian">Omzet harian</p>
         {chartDays.length ? <div className="mt-3 flex h-36 items-end gap-1 overflow-x-auto rounded-xl bg-sky-50/70 px-3 pt-3" aria-label="Grafik omzet harian">
           {chartDays.map((day) => <div key={day.day} className="group flex h-full min-w-5 flex-1 flex-col items-center justify-end" title={`${day.day}: ${money(day.sales)}`}>
-            <div className="w-full max-w-8 rounded-t bg-[#e86b45] transition hover:bg-prussian" style={{ height: `${Math.max(3, (Number(day.sales) / maxSales) * 100)}%` }} />
+            <div className="w-full max-w-8 rounded-t bg-aqua-500 transition hover:bg-prussian" style={{ height: `${Math.max(3, (Number(day.sales) / maxSales) * 100)}%` }} />
             <span className="mt-1 text-[9px] text-slate-500">{day.day.slice(-2)}</span>
           </div>)}
         </div> : <p className="mt-2 rounded-xl bg-alabaster p-4 text-sm text-slate-500">Belum ada transaksi pada periode ini.</p>}

@@ -28,7 +28,10 @@ router.get('/depots', async (req, res) => {
                u.full_name as pemilik_nama, 
                u.phone_number,
                COALESCE((SELECT ph FROM uji_kualitas WHERE id_depot = d.id_depot ORDER BY tanggal_uji DESC LIMIT 1), 7.2) as ph_terbaru,
-               COALESCE((SELECT tds FROM uji_kualitas WHERE id_depot = d.id_depot ORDER BY tanggal_uji DESC LIMIT 1), 48) as tds_terbaru
+               COALESCE((SELECT tds FROM uji_kualitas WHERE id_depot = d.id_depot ORDER BY tanggal_uji DESC LIMIT 1), 48) as tds_terbaru,
+               (SELECT tanggal_uji FROM uji_kualitas WHERE id_depot = d.id_depot ORDER BY tanggal_uji DESC LIMIT 1) as tanggal_uji_terbaru,
+               (SELECT laboratorium FROM uji_kualitas WHERE id_depot = d.id_depot ORDER BY tanggal_uji DESC LIMIT 1) as laboratorium_terbaru,
+               EXISTS(SELECT 1 FROM uji_kualitas WHERE id_depot = d.id_depot) as has_quality_test
         FROM depot_penjual d
         JOIN users u ON d.id_user = u.id_user
         WHERE d.status_verifikasi = 'verified'

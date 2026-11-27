@@ -31,6 +31,24 @@ npm run create-admin
 
 Jangan gunakan kembali kredensial contoh lama. Password disimpan sebagai hash bcrypt; bukan teks asli dan bukan enkripsi yang dapat dibalik.
 
+## Data demo lokal
+
+Seed berikut menambahkan akun admin, mitra, dan pembeli Rahma Utiya; enam produk contoh (galon, paket langganan, air kemasan, sumur bor, filter); depot, dua alamat, transaksi online dan POS, voucher, ulasan, wishlist, chat, hasil uji, langganan legacy, permohonan survei, laporan krisis, titik prioritas, dan sumber air. Data demo diberi penanda yang jelas dan bukan dokumen legalitas, hasil uji resmi, atau laporan faktual.
+
+Seed hanya berjalan untuk MySQL lokal, menolak `NODE_ENV=production`, dan memerlukan konfirmasi eksplisit. Dari PowerShell pada folder `backend`:
+
+```powershell
+$env:AIR_PASTI_SEED_DEMO = "YES"
+$env:AIR_PASTI_DEMO_PASSWORD = "ganti-dengan-password-lokal-kuat-minimal-12-karakter"
+npm run seed:demo
+Remove-Item Env:AIR_PASTI_SEED_DEMO
+Remove-Item Env:AIR_PASTI_DEMO_PASSWORD
+```
+
+Email akun demo: `admin@rahmautiya.com`, `mitra@rahmautiya.com`, dan `pembeli@rahmautiya.com`. Ketiganya memakai password lokal yang Anda set di `AIR_PASTI_DEMO_PASSWORD`; seed menyimpan hash bcrypt salt 10 dan tidak mencetak password.
+
+Seed dapat dijalankan ulang untuk menyegarkan data demo dengan aman. Akun atau kode transaksi dengan identitas yang sama tetapi bukan milik seed akan menyebabkan proses berhenti, bukan ditimpa.
+
 ## Menjalankan aplikasi
 
 Terminal pertama — API:
@@ -54,6 +72,8 @@ Buka URL Vite yang ditampilkan (umumnya `http://localhost:5173`). API berjalan d
 ## Fitur saat ini
 
 - Peta Leaflet titik krisis, sumber air, dan depot; laporan krisis dicatat ke MySQL.
+- Halaman publik kualitas air menampilkan pH/TDS dan tanggal pengujian yang benar-benar tercatat; depot tanpa hasil uji ditandai jelas, bukan diberi angka contoh.
+- Form laporan krisis menerima pinpoint GPS atau koordinat manual dan membatasi titik laporan ke wilayah Pulau Bangka.
 - Akun pembeli, penjual, dan admin dengan captcha, bcrypt, JWT, serta pembatasan akses berdasarkan role.
 - Katalog penjual, stok, pencarian/filter, wishlist, chat, checkout, voucher, alamat, ongkir berdasarkan jarak/radius depot, unggah bukti pembayaran, dan riwayat pembeli.
 - POS depot mencatat pelanggan/transaksi dan mengurangi stok secara transaksional.
