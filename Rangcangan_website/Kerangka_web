@@ -1,0 +1,152 @@
+# KERANGKA ARSITEKTUR WEBSITE MARKETPLACE AIR PASTI & BASIS DATA GEOSPASIAL
+**Wilayah Implementasi: Kabupaten Bangka, Bangka Tengah, dan Sekitarnya**
+
+---
+
+## 1. PENDAHULUAN & TUJUAN SISTEM
+Aplikasi **AIR PASTI** adalah platform marketplace air bersih dan air galon isi ulang berbasis geospasial. Platform ini memecahkan krisis air bersih di Pulau Bangka dengan menghubungkan:
+1. **Pembeli:** Warga terdampak kekeringan/krisis PDAM yang membutuhkan pasokan air galon rutin & terjamin.
+2. **Penjual (Depot Mitra):** Pengusaha depot air isi ulang lokal yang telah terverifikasi, higienis, dan tersertifikasi halal/Dinkes (memenuhi standar pH & TDS).
+3. **Admin Platform:** Pemerintah daerah / Tim AIR PASTI untuk memetakan titik krisis (geospasial), memverifikasi depot, dan memantau analitik distribusi air.
+
+---
+
+## 2. SPESIFIKASI 10 KEBUTUHAN DETAIL MARKETPLACE
+
+### 1. Keamanan & Enkripsi Password
+- Seluruh password pengguna dienkripsi searah menggunakan algoritma hashing modern (**bcrypt** dengan *salt round* minimum 10 atau **argon2id**).
+- Tidak ada plain-text password yang disimpan di database `users`.
+- Token otentikasi berbasis **JWT (JSON Web Token)** atau sesi terenkripsi dengan proteksi *HttpOnly Cookie*.
+
+### 2. Antarmuka Mobile-Friendly (Responsif Penuh)
+- Pendekatan desain **Mobile-First** dengan framework CSS utilitas (**Tailwind CSS**).
+- Tampilan adaptif untuk smartphone (layar 360px - 430px), tablet, hingga desktop.
+- Komponen *touch-friendly*: tombol besar, drawer navigasi bawah (*bottom navigation bar* untuk mobile), dan formulir yang nyaman diakses via layar sentuh ponsel.
+
+### 3. Kualitas Mantap dengan Ukuran Ringan (Lightweight & High Performance)
+- Aset gambar dikompresi otomatis ke format **WebP** atau **AVIF** untuk menghemat kuota seluler pengguna di area dengan sinyal terbatas.
+- Menggunakan ikon berbasis SVG inline (Lucide Icons).
+- Optimasi bundle JavaScript (*tree-shaking*, *lazy-loading* halaman & komponen peta).
+- Waktu muat halaman pertama di bawah 1.5 detik pada koneksi jaringan seluler 4G/3G Bangka.
+
+### 4. Navigasi Intuitif Berbasis Geospasial
+- Integrasi peta interaktif (**Google Maps JavaScript API** atau **Leaflet.js / OpenStreetMap**) yang cepat dan intuitif.
+- Fitur navigasi utama:
+  - **Pencarian Depot Terdekat:** Mendeteksi lokasi GPS pembeli dan mengurutkan depot mitra terdekat berdasarkan jarak radius (km).
+  - **Peta Titik Krisis Air:** Visualisasi titik prioritas kekeringan (*kategori: berat, sedang, ringan*) di kecamatan Bangka (Sungailiat, Merawang, Pemali, Mendo Barat, Simpang Katis, dll.).
+  - **Rute Pengantaran Galon:** Visualisasi jalur pengiriman dari lokasi depot ke titik antar pelanggan.
+
+### 5. Integrasi API Kurir & Kalkulasi Biaya Pengiriman Otomatis
+- Modul kalkulasi jarak antara titik koordinat depot (`latitude`, `longitude`) dan koordinat pembeli (`latitude`, `longitude`) menggunakan rumus matematika **Haversine Formula** atau **Distance Matrix API**.
+- Logika perhitungan ongkos kirim (ongkir):
+  $$\text{Ongkir} = \text{Tarif Dasar} + (\text{Jarak Tambahan dalam KM} \times \text{Tarif per KM}) + (\text{Biaya Tambahan per Galon di atas Qty Tertentu})$$
+- Ringkasan pesanan otomatis:
+  $$\text{Total Bayar} = \text{Subtotal Produk Galon} + \text{Ongkos Kirim Kurir} - \text{Diskon Promo (Jika Ada)}$$
+
+### 6. Kelengkapan 3 Role Pengguna Terpisah
+
+#### A. Role Pembeli (Masyarakat Bangka)
+- Registrasi dan login dengan verifikasi Captcha.
+- Pengaturan alamat pengantaran lengkap dengan pinpoint peta GPS di Pulau Bangka.
+- Pemilihan jenis paket:
+  - Galon Isi Ulang Reguler (Satuan).
+  - Paket Langganan Mingguan / Bulanan (Pengantaran terjadwal otomatis).
+  - Layanan Sumur Bor & Instalasi Filter Air Bersih.
+- Pelacakan status pengiriman (*Menunggu Verifikasi $\rightarrow$ Diproses $\rightarrow$ Diantar $\rightarrow$ Terkirim*).
+
+#### B. Role Penjual (Mitra Depot Air Isi Ulang)
+- Pendaftaran bisnis depot air isi ulang.
+- **Syarat Wajib Sertifikasi & Legalitas:**
+  - Upload Sertifikat Halal & Izin Edar/Dinkes.
+  - Data uji laboratorium berkala: nilai **pH** (harus 6.5 - 8.5) dan **TDS** (Total Dissolved Solids).
+  - Status verifikasi akun: *Pending Review $\rightarrow$ Verified $\rightarrow$ Rejected*.
+- Manajemen katalog produk & paket galon.
+- Manajemen pesanan masuk dan penugasan armada pengantaran kurir depot.
+
+#### C. Role Admin (Pengelola Sistem AIR PASTI)
+- Master panel untuk memvalidasi kelayakan depot air penjual.
+- Verifikasi status titik prioritas krisis air (`titik_prioritas.status_verifikasi = 'sudah'`).
+- Validasi bukti pembayaran upload dari pembeli.
+- Pemantauan metrik kualitas air dari seluruh batch produksi mitra.
+
+### 7. Dashboard Admin dengan Analisis Data Real-Time
+Dashboard analitik dengan data agregasi langsung dari database MySQL:
+- **Total Omzet Penjualan (Total Sales):** Nilai rupiah transaksi berstatus lunas.
+- **Total Pesanan (Total Orders):** Jumlah transaksi masuk, sukses, dan dibatalkan.
+- **Total Pembeli Terdaftar (Total Buyers):** Pertumbuhan pengguna aktif di Bangka.
+- **Pembelian Terbanyak (Top Volume):** Pelanggan atau kawasan perumahan dengan frekuensi order tertinggi.
+- **Top Seller / Top Depot:** Depot air isi ulang dengan rating terbaik, pemenuhan order tercepat, dan kepatuhan uji lab 100%.
+- Grafik tren penjualan mingguan/bulanan dan peta sebaran pesanan per kecamatan.
+
+### 8. Sistem Login & Registrasi Aman dengan Proteksi Captcha
+- Pembagian form register/login terpisah untuk Pembeli dan Mitra Penjual.
+- Integrasi **Captcha** (misalnya SVG Captcha lokal atau Google reCAPTCHA / Cloudflare Turnstile) untuk mencegah serangan bot, brute-force, dan spam order.
+- Validasi input ketat (nomor telepon WhatsApp Indonesia format `08...` atau `+62...`, email unik, konfirmasi password).
+
+### 9. Metode Pembayaran Berbasis Upload Bukti Transfer
+- Mendukung metode pembayaran transfer bank lokal (BCA, Mandiri, BRI, Bank Sumsel Babel) dan QRIS.
+- Pembeli mengunggah berkas foto/screenshot bukti transfer (format JPG/PNG/PDF, batas maksimal 2 MB, kompresi otomatis di sisi client).
+- Bukti transfer disimpan di storage lokal terisolasi (`/uploads/payments/`) dengan nama file acak berbasis hash UUID untuk keamanan.
+- Penjual / Admin memiliki antarmuka khusus untuk mencocokkan bukti transfer dan menekan tombol *Konfirmasi Lunas* atau *Tolak*.
+
+### 10. Dashboard Pembeli (Riwayat Pembelian & Berlangganan)
+- Riwayat transaksi lengkap: tanggal pemesanan, nama depot, rincian produk, biaya ongkir, dan status pembayaran.
+- Riwayat status langganan aktif (*harian, mingguan, bulanan*), sisa kuota galon, dan jadwal tanggal pengantaran berikutnya.
+- Fitur "Pesan Ulang dalam 1 Klik" (*Reorder*) untuk memudahkan kebutuhan air minum harian tanpa input ulang alamat.
+
+---
+
+## 3. INTEGRASI BASIS DATA GEOSPASIAL (PROPOSAL AIR PASTI)
+Menggabungkan struktur database existing pada `air_pasti.sql` dengan entitas marketplace:
+
+```
+[titik_prioritas] (Krisis Wilayah Bangka)
+       │
+       ├──< [pelanggan] (Alamat & GPS Pembeli)
+       │         │
+       │         └──< [langganan] >─── [paket_layanan]
+       │                   │
+       │                   └──< [pengiriman]
+       │
+       └──< [sumber_air] (Kolong, Sumur Bor, Mata Air)
+                 │
+                 └──< [batch_air] >──< [uji_kualitas] (pH & TDS)
+
+[users] (Auth & Multi-Role)
+   ├── Pembeli   ──> [pelanggan] ──> [transaksi] (Upload Bukti Bayar)
+   ├── Penjual   ──> [depot_penjual] (Sertifikasi Halal/Dinkes)
+   └── Admin     ──> [monitoring_analitik]
+```
+
+---
+
+## 4. STRUKTUR MENU & SUB MENU APLIKASI
+
+1. **Publik / Pengunjung:**
+   - Beranda (Landing Page Edukasi Krisis Air Bangka, Call-to-Action)
+   - Peta Interaktif Titik Krisis & Depot Terverifikasi
+   - Katalog Paket Air & Layanan (Galon, Sumur Bor, Filter)
+   - Cek Kualitas Air (Transparansi Hasil Lab pH & TDS)
+   - Pendaftaran Mitra Depot Baru
+   - Login / Register
+
+2. **Dashboard Pembeli:**
+   - Ringkasan Akun & Alamat Antar
+   - Belanja Galon (Pilih Depot Terdekat $\rightarrow$ Hitung Ongkir $\rightarrow$ Checkout)
+   - Langganan Saya (Jadwal Pengantaran)
+   - Riwayat Transaksi & Upload Bukti Bayar
+   - Bantuan & Kontak Kurir
+
+3. **Dashboard Penjual (Mitra Depot):**
+   - Ringkasan Penjualan Hari Ini & Stok Galon
+   - Daftar Pesanan Masuk & Penugasan Kurir
+   - Profil Depot & Dokumen Uji Kelayakan / Sertifikasi
+   - Riwayat Pembayaran & Penarikan Dana
+
+4. **Dashboard Admin:**
+   - Panel Analisis & Statistik Utama
+   - Manajemen Titik Prioritas Geospasial (CRUD & Verifikasi Lokasi)
+   - Verifikasi Akun Penjual & Riwayat Uji Lab
+   - Verifikasi Transaksi & Bukti Pembayaran
+   - Manajemen Pengguna (Pembeli, Penjual, Admin)
+

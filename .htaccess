@@ -1,0 +1,24 @@
+# ========================================================
+# AIR PASTI - Apache Configuration (Laragon)
+# Mengatur CORS, Rewrite Engine, dan Keamanan Akses
+# ========================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Izinkan CORS untuk request API jika diakses dari port berbeda
+    <IfModule mod_headers.c>
+        Header set Access-Control-Allow-Origin "*"
+        Header set Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+        Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With"
+    </IfModule>
+
+    # Lindungi file rahasia .env, package.json, database.sql
+    <FilesMatch "\.(env|sql|md|json|log)$">
+        Require all denied
+    </FilesMatch>
+
+    # Jika request langsung ke root folder, arahkan ke index.php
+    DirectoryIndex index.php public/index.html
+</IfModule>
+

@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AIR PASTI - Marketplace & Geospasial Distribusi Air Bersih Bangka</title>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              500: '#0284c7',
+              600: '#0369a1',
+              700: '#075985',
+              900: '#0c4a6e'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Soft Design System Stylesheet -->
+  <link rel="stylesheet" href="css/style.css">
+
+  <style>
+    #map { height: 460px; width: 100%; border-radius: 1.25rem; z-index: 10; }
+    @media (max-width: 640px) {
+      #map { height: 340px; }
+    }
+    .leaflet-popup-content-wrapper { border-radius: 0.875rem; box-shadow: 0 10px 20px -3px rgba(0, 0, 0, 0.1); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased pb-20 md:pb-6">
+
+  <!-- NAVBAR UTAMA -->
+  <header class="sticky top-0 z-40 glass-nav border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="recenterMap()">
+        <div title="Pusatkan Peta Bangka" class="w-10 h-10 rounded-xl bg-brand-500 hover:bg-brand-600 flex items-center justify-center text-white shadow-md shadow-brand-500/20 clickable-icon">
+          <i data-lucide="droplet" class="w-6 h-6 fill-white"></i>
+        </div>
+        <div>
+          <span class="text-xl font-bold tracking-tight text-brand-900 flex items-center gap-1">
+            AIR PASTI <span class="text-xs bg-brand-100 text-brand-700 px-2 py-0.5 rounded-full font-medium">Bangka</span>
+          </span>
+          <p class="text-[10px] text-slate-500 -mt-1 hidden sm:block">Marketplace Air Bersih & Pemetaan Krisis GIS</p>
+        </div>
+      </div>
+
+      <!-- Menu Desktop -->
+      <nav class="hidden md:flex items-center space-x-5 text-sm font-medium">
+        <button onclick="showTab('home')" class="nav-link text-brand-600 hover:text-brand-700 flex items-center gap-1.5 clickable-icon">
+          <i data-lucide="map-pin" class="w-4 h-4"></i> Peta Geospasial
+        </button>
+        <button onclick="showTab('marketplace')" class="nav-link text-slate-600 hover:text-brand-600 flex items-center gap-1.5 clickable-icon">
+          <i data-lucide="store" class="w-4 h-4"></i> Katalog Depot
+        </button>
+        <button onclick="showTab('shipping')" class="nav-link text-slate-600 hover:text-brand-600 flex items-center gap-1.5 clickable-icon">
+          <i data-lucide="truck" class="w-4 h-4"></i> Cek Ongkir Kurir
+        </button>
+        <button onclick="openTraceModal()" title="Verifikasi Mutu pH & TDS" class="text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 text-xs font-semibold clickable-icon">
+          <i data-lucide="qr-code" class="w-3.5 h-3.5 text-emerald-600"></i> Cek Segel Galon
+        </button>
+
+        <!-- Role Protected Tabs (Dibedakan per Role) -->
+        <button id="tab-buyer-btn" onclick="showTab('buyer')" class="hidden text-slate-600 hover:text-brand-600 flex items-center gap-1.5 font-semibold clickable-icon">
+          <i data-lucide="shopping-bag" class="w-4 h-4 text-brand-500"></i> Dashboard Pembeli
+        </button>
+        <button id="tab-seller-btn" onclick="showTab('seller')" class="hidden text-slate-600 hover:text-brand-600 flex items-center gap-1.5 font-semibold clickable-icon">
+          <i data-lucide="package-check" class="w-4 h-4 text-emerald-600"></i> Dashboard Penjual
+        </button>
+        <button id="tab-courier-btn" onclick="showTab('courier')" class="hidden text-sky-700 hover:text-sky-800 bg-sky-50 border border-sky-200 px-3 py-1 rounded-xl flex items-center gap-1.5 font-bold clickable-icon">
+          <i data-lucide="navigation" class="w-4 h-4 text-sky-600"></i> Driver Kurir
+        </button>
+        <button id="tab-admin-btn" onclick="showTab('admin')" class="hidden text-slate-600 hover:text-brand-600 flex items-center gap-1.5 font-semibold clickable-icon">
+          <i data-lucide="layout-dashboard" class="w-4 h-4 text-purple-600"></i> Master Admin
+        </button>
+      </nav>
+
+      <!-- Auth Action Button -->
+      <div id="auth-container" class="flex items-center space-x-2">
+        <button onclick="openAuthModal('login')" class="text-xs sm:text-sm font-semibold text-brand-600 hover:text-brand-700 px-3 py-2 rounded-xl transition flex items-center gap-1 clickable-icon">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Masuk
+        </button>
+        <button onclick="openAuthModal('register')" class="text-xs sm:text-sm font-semibold bg-brand-500 hover:bg-brand-600 text-white px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-1 clickable-icon">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> Daftar
+        </button>
+      </div>
+
+      <!-- User Profile Pill -->
+      <div id="user-profile-pill" class="hidden flex items-center space-x-3">
+        <div class="text-right text-xs">
+          <p id="user-display-name" class="font-bold text-slate-800 truncate max-w-[140px]"></p>
+          <span id="user-display-role" class="px-2 py-0.5 rounded-full uppercase text-[10px] font-semibold bg-brand-100 text-brand-700"></span>
+        </div>
+        <button onclick="logout()" title="Keluar dari Akun" class="p-2 text-slate-400 hover:text-red-500 rounded-xl hover:bg-red-50 transition clickable-icon">
+          <i data-lucide="log-out" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- KONTEN UTAMA APLIKASI -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ======================================================== -->
+    <!-- TAB 1: BERANDA & PETA GEOSPASIAL BANGKA (GIS)            -->
+    <!-- ======================================================== -->
+    <section id="tab-home" class="space-y-6">
+      
+      <!-- Hero Banner -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-brand-900 via-brand-700 to-sky-700 text-white p-6 sm:p-8 shadow-lg">
+        <div class="relative z-10 max-w-2xl">
+          <span class="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider text-sky-100 mb-3">
+            <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-amber-300 clickable-icon"></i> Tanggap Krisis Air Bangka
+          </span>
+          <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+            Kepastian Air Bersih & Galon Higienis di Depan Rumah Anda
+          </h1>
+          <p class="mt-2 text-sm sm:text-base text-sky-100/90 leading-relaxed">
+            Menghubungkan warga Sungailiat, Merawang, dan sekitarnya dengan depot air isi ulang bersertifikat Halal & uji lab Dinkes. Dilengkapi pemetaan geospasial titik krisis kekeringan Pulau Bangka.
+          </p>
+          <div class="mt-5 flex flex-wrap gap-3">
+            <button onclick="showTab('marketplace')" class="bg-white text-brand-900 hover:bg-brand-50 px-5 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2 clickable-icon">
+              <i data-lucide="shopping-cart" class="w-4 h-4 text-brand-600"></i> Pesan Air Sekarang
+            </button>
+            <button onclick="openLaporKrisisModal()" class="bg-red-500/90 hover:bg-red-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm backdrop-blur transition flex items-center gap-2 clickable-icon">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i> Lapor Krisis Air Mandiri
+            </button>
+            <button onclick="openTraceModal()" class="bg-brand-600/80 hover:bg-brand-600 text-white px-4 py-2.5 rounded-xl font-semibold text-sm backdrop-blur transition flex items-center gap-2 clickable-icon">
+              <i data-lucide="shield-check" class="w-4 h-4"></i> Cek Segel Galon (Traceability)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PETA INTERAKTIF GEOSPASIAL -->
+      <div class="soft-card p-4 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="map" onclick="recenterMap()" title="Pusatkan Peta" class="w-5 h-5 text-brand-500 clickable-icon"></i> Peta Interaktif Sebaran Air & Krisis Bangka
+            </h2>
+            <p class="text-xs text-slate-500">Klik marker pada peta untuk melihat detail depot, uji lab pH & TDS, serta titik krisis kekeringan.</p>
+          </div>
+          
+          <div class="flex items-center flex-wrap gap-2 text-xs">
+            <span onclick="filterMapLayer('depot')" title="Tampilkan Hanya Depot" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200 cursor-pointer hover:bg-emerald-100 clickable-icon">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Depot Terverifikasi
+            </span>
+            <span onclick="filterMapLayer('krisis')" title="Tampilkan Hanya Krisis" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-red-50 text-red-700 font-semibold border border-red-200 cursor-pointer hover:bg-red-100 clickable-icon">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Titik Krisis Berat
+            </span>
+            <span onclick="filterMapLayer('laporan')" title="Tampilkan Laporan Warga" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-50 text-purple-700 font-semibold border border-purple-200 cursor-pointer hover:bg-purple-100 clickable-icon">
+              <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span> Laporan Warga
+            </span>
+            <span onclick="filterMapLayer('sumber')" title="Tampilkan Sumber Air" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 font-semibold border border-blue-200 cursor-pointer hover:bg-blue-100 clickable-icon">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Sumber Air Baku
+            </span>
+          </div>
+        </div>
+
+        <div id="map"></div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
+          <div onclick="filterMapLayer('krisis')" class="p-3 bg-slate-50 hover:bg-red-50 rounded-2xl border border-slate-200 cursor-pointer transition clickable-icon">
+            <span class="text-slate-500 block">Titik Krisis Dipetakan</span>
+            <span id="stat-krisis-count" class="text-lg font-bold text-red-600">4 Lokasi</span>
+          </div>
+          <div onclick="filterMapLayer('depot')" class="p-3 bg-slate-50 hover:bg-emerald-50 rounded-2xl border border-slate-200 cursor-pointer transition clickable-icon">
+            <span class="text-slate-500 block">Depot Tersertifikasi</span>
+            <span id="stat-depot-count" class="text-lg font-bold text-emerald-600">2 Mitra</span>
+          </div>
+          <div onclick="filterMapLayer('laporan')" class="p-3 bg-slate-50 hover:bg-purple-50 rounded-2xl border border-slate-200 cursor-pointer transition clickable-icon">
+            <span class="text-slate-500 block">Laporan Krisis Warga</span>
+            <span id="stat-laporan-count" class="text-lg font-bold text-purple-600">1 Laporan</span>
+          </div>
+          <div onclick="openTraceModal()" class="p-3 bg-slate-50 hover:bg-sky-50 rounded-2xl border border-slate-200 cursor-pointer transition clickable-icon">
+            <span class="text-slate-500 block">Standar Dinkes & Halal</span>
+            <span class="text-lg font-bold text-emerald-700">100% Lolos Uji</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- DAFTAR DEPOT AIR TERDEKAT -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Depot Galon Mitra Rekomendasi</h3>
+            <p class="text-xs text-slate-500">Depot resmi dengan pengujian laboratorium berkala (pH & TDS) dan sertifikasi halal.</p>
+          </div>
+          <button onclick="showTab('marketplace')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 clickable-icon">
+            Lihat Semua <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <div id="home-depot-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Diisi via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 2: MARKETPLACE & KATALOG PAKET LAYANAN               -->
+    <!-- ======================================================== -->
+    <section id="tab-marketplace" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-2xl font-bold text-slate-900">Katalog Produk & Paket Layanan</h2>
+          <p class="text-sm text-slate-500">Pilih kebutuhan air minum harian, langganan rutin hemat, atau survei pengeboran sumur baru.</p>
+        </div>
+        <div class="inline-flex p-1 bg-slate-200/80 rounded-xl text-xs font-semibold">
+          <button onclick="filterPackages('all')" class="pkg-tab-btn active px-3 py-1.5 rounded-lg bg-white text-brand-700 shadow-sm clickable-icon">Semua</button>
+          <button onclick="filterPackages('galon')" class="pkg-tab-btn px-3 py-1.5 rounded-lg text-slate-600 clickable-icon">Air Galon</button>
+          <button onclick="filterPackages('bor')" class="pkg-tab-btn px-3 py-1.5 rounded-lg text-slate-600 clickable-icon">Sumur Bor</button>
+          <button onclick="filterPackages('filter')" class="pkg-tab-btn px-3 py-1.5 rounded-lg text-slate-600 clickable-icon">Filter Air</button>
+        </div>
+      </div>
+
+      <div id="packages-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Diisi dinamis via JavaScript -->
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 3: SIMULATOR KALKULASI ONGKIR & KURIR                -->
+    <!-- ======================================================== -->
+    <section id="tab-shipping" class="hidden space-y-6 max-w-2xl mx-auto">
+      <div class="soft-card p-6 space-y-4">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="calculator" class="w-5 h-5 text-brand-500 clickable-icon"></i> Hitung Biaya Ongkir Kurir Depot
+          </h2>
+          <p class="text-xs text-slate-500">Kalkulasi otomatis berdasarkan jarak kilometer lintang & bujur GPS di Pulau Bangka.</p>
+        </div>
+
+        <div class="space-y-4 text-sm">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Depot Pengirim</label>
+            <select id="calc-depot-select" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+              <!-- Diisi via JS -->
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pilih Paket Layanan</label>
+              <select id="calc-paket-select" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+                <!-- Diisi via JS -->
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Galon</label>
+              <input type="number" id="calc-qty" min="1" value="2" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Pilihan Galon Fisik</label>
+            <select id="calc-tipe-galon" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+              <option value="tukar_galon">Tukar Galon Kosong (Hanya Bayar Air)</option>
+              <option value="beli_galon_baru">Beli Galon Baru (+Rp 45.000 / galon)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Koordinat Pengantaran (Lat, Lng)</label>
+            <div class="flex gap-2">
+              <input type="text" id="calc-coords" value="-1.8700000, 106.1200000" placeholder="-1.8700000, 106.1200000" class="flex-1 border border-slate-300 rounded-xl px-3 py-2.5 font-mono text-xs focus:ring-2 focus:ring-brand-500 outline-none">
+              <button onclick="useMyLocationForCalc()" type="button" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1 clickable-icon">
+                <i data-lucide="crosshair" class="w-4 h-4"></i> GPS Saya
+              </button>
+            </div>
+          </div>
+
+          <button onclick="calculateShippingCost()" type="button" class="w-full btn-primary py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2 clickable-icon">
+            <i data-lucide="zap" class="w-4 h-4"></i> Hitung Biaya Pengiriman
+          </button>
+        </div>
+
+        <!-- Hasil Kalkulasi -->
+        <div id="calc-result" class="hidden pt-4 border-t border-slate-200 space-y-3">
+          <div class="p-4 bg-sky-50 rounded-2xl border border-sky-200 text-sm space-y-2">
+            <div class="flex justify-between items-center text-xs text-sky-900">
+              <span>Jarak Tempuh Kurir:</span>
+              <span id="res-distance" class="font-bold font-mono">0.0 KM</span>
+            </div>
+            <div id="res-radius-warning" class="hidden p-2 bg-red-100 text-red-800 rounded-xl text-xs font-semibold">
+              ⚠️ Jarak melebihi batas jangkauan layanan depot!
+            </div>
+            <div class="flex justify-between items-center text-xs text-sky-900">
+              <span>Estimasi Waktu Tiba:</span>
+              <span id="res-eta" class="font-bold">~ 20 Menit</span>
+            </div>
+            <div class="border-t border-sky-200/80 pt-2 flex justify-between items-center text-xs text-slate-600">
+              <span>Subtotal Produk:</span>
+              <span id="res-subtotal" class="font-semibold">Rp 0</span>
+            </div>
+            <div class="flex justify-between items-center text-xs text-slate-600">
+              <span>Biaya Galon Baru:</span>
+              <span id="res-galon-baru" class="font-semibold">Rp 0</span>
+            </div>
+            <div class="flex justify-between items-center text-xs text-slate-600">
+              <span>Ongkos Kirim Kurir:</span>
+              <span id="res-ongkir" class="font-semibold">Rp 0</span>
+            </div>
+            <div class="border-t border-sky-300 pt-2 flex justify-between items-center text-base font-bold text-brand-900">
+              <span>Total Biaya:</span>
+              <span id="res-total" class="text-emerald-600">Rp 0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 4: DASHBOARD PEMBELI (KHUSUS KONSUMEN / PEMBELI)     -->
+    <!-- ======================================================== -->
+    <section id="tab-buyer" class="hidden space-y-6">
+      
+      <!-- Banner Khusus Pembeli -->
+      <div class="p-6 rounded-3xl bg-gradient-to-r from-sky-600 to-brand-700 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-sky-100">
+            <i data-lucide="user" class="w-3.5 h-3.5"></i> Portal Resmi Konsumen
+          </span>
+          <h2 class="text-2xl font-extrabold" id="buyer-greeting">Halo, Pelanggan Air Pasti</h2>
+          <p class="text-xs text-sky-100">Kelola pesanan galon isi ulang, pantau status antar kurir, dan verifikasi sertifikat mutu air.</p>
+        </div>
+        <button onclick="showTab('marketplace')" class="bg-white text-brand-800 hover:bg-brand-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow transition flex items-center gap-2 clickable-icon">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-brand-600"></i> Buat Pesanan Baru
+        </button>
+      </div>
+
+      <!-- Quick Summary Cards Pembeli -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="soft-card p-4 space-y-1">
+          <span class="text-slate-400 text-xs font-semibold block">Paket Langganan</span>
+          <p class="text-base font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="calendar" class="w-4 h-4 text-brand-500"></i> Mingguan (4 Galon)
+          </p>
+          <span class="text-[11px] text-emerald-600 font-semibold">Aktif • Diantar Tiap Selasa</span>
+        </div>
+        <div class="soft-card p-4 space-y-1">
+          <span class="text-slate-400 text-xs font-semibold block">Alamat Antar Terdaftar</span>
+          <p class="text-xs font-bold text-slate-800 truncate">
+            Air Ruai, Sungailiat, Bangka
+          </p>
+          <span class="text-[11px] text-slate-500">GPS Pin Tersimpan</span>
+        </div>
+        <div class="soft-card p-4 space-y-1">
+          <span class="text-slate-400 text-xs font-semibold block">Bantuan Cepat</span>
+          <p class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+            <i data-lucide="phone" class="w-3.5 h-3.5"></i> CS WhatsApp: 0812-3456-7890
+          </p>
+          <span class="text-[11px] text-slate-400">Siap melayani keluhan air</span>
+        </div>
+      </div>
+
+      <div class="soft-card overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i data-lucide="clock" class="w-4 h-4 text-brand-500 clickable-icon"></i> Riwayat Pembelian & Pengantaran
+          </h3>
+          <button onclick="loadBuyerOrders()" class="text-xs text-brand-600 hover:text-brand-700 font-semibold flex items-center gap-1 clickable-icon">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Segarkan Data
+          </button>
+        </div>
+
+        <div id="buyer-orders-container" class="divide-y divide-slate-100">
+          <!-- Diisi via JavaScript -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 5: DASHBOARD PENJUAL (KHUSUS PEMILIK DEPOT MITRA)    -->
+    <!-- ======================================================== -->
+    <section id="tab-seller" class="hidden space-y-6">
+      
+      <!-- Banner Khusus Penjual -->
+      <div class="p-6 rounded-3xl bg-gradient-to-r from-emerald-700 to-teal-800 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-emerald-100">
+            <i data-lucide="store" class="w-3.5 h-3.5"></i> Panel Mitra Usaha Depot
+          </span>
+          <h2 class="text-2xl font-extrabold" id="seller-depot-title">Depot Air Minum Barokah</h2>
+          <p class="text-xs text-emerald-100">Kelola stok galon, atur kurir antar, dan perbarui data uji laboratorium Dinkes berkala.</p>
+        </div>
+        <button onclick="openQualityModal()" class="bg-white text-emerald-800 hover:bg-emerald-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow transition flex items-center gap-2 clickable-icon">
+          <i data-lucide="flask-conical" class="w-4 h-4 text-emerald-600"></i> Input Uji Kualitas Lab
+          </button>
+          <!-- Tambah Layanan Galon Isi Ulang -->
+          <button onclick="openAddServiceModal()" class="bg-white text-emerald-800 hover:bg-emerald-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow transition flex items-center gap-2 ml-2 clickable-icon">
+            <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> Tambah Layanan Galon
+          </button>
+          <i data-lucide="flask-conical" class="w-4 h-4 text-emerald-600"></i> Input Uji Kualitas Lab
+        </button>
+      </div>
+
+      <!-- KPI Penjual Depot -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="soft-card p-5 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-400 uppercase">Stok Galon Siap Antar</span>
+            <i data-lucide="package" onclick="adjustStock(20)" title="Tambah 20 Stok" class="w-4 h-4 text-brand-500 clickable-icon"></i>
+          </div>
+          <p id="seller-stat-stock" class="text-2xl font-bold text-slate-900 mt-1">180 Galon</p>
+          <div class="flex gap-2 pt-1">
+            <button onclick="adjustStock(10)" class="text-[10px] font-bold px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded clickable-icon">+10 Galon</button>
+            <button onclick="adjustStock(-10)" class="text-[10px] font-bold px-2 py-0.5 bg-slate-100 hover:bg-slate-200 rounded clickable-icon">-10 Galon</button>
+          </div>
+        </div>
+
+        <div class="soft-card p-5 space-y-1">
+          <span class="text-xs font-semibold text-slate-400 uppercase">Pesanan Masuk</span>
+          <p id="seller-stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0 Order</p>
+          <span class="text-[11px] text-slate-500">Menunggu dikirim ke kurir</span>
+        </div>
+
+        <div class="soft-card p-5 space-y-1">
+          <span class="text-xs font-semibold text-slate-400 uppercase">Status Sertifikasi Lab</span>
+          <p class="text-xl font-bold text-emerald-600 mt-1">pH 7.4 • TDS 45</p>
+          <span class="text-[11px] text-emerald-700 font-medium">Lolos Standar Permenkes</span>
+        </div>
+      </div>
+
+      <div class="soft-card overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i data-lucide="inbox" class="w-4 h-4 text-emerald-600 clickable-icon"></i> Pesanan Masuk Pelanggan
+          </h3>
+          <button onclick="loadSellerOrders()" class="text-xs text-brand-600 hover:text-brand-700 font-semibold flex items-center gap-1 clickable-icon">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> Refresh
+          </button>
+        </div>
+        <div id="seller-orders-container" class="divide-y divide-slate-100">
+          <!-- Diisi via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 6: DASHBOARD KHUSUS KURIR DEPOT (MOBILE DRIVER)      -->
+    <!-- ======================================================== -->
+    <section id="tab-courier" class="hidden space-y-6">
+      <div class="p-6 rounded-3xl bg-gradient-to-r from-sky-700 to-indigo-800 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-sky-100">
+            <i data-lucide="navigation" class="w-3.5 h-3.5"></i> Armada Antar Galon Bangka
+          </span>
+          <h2 class="text-2xl font-extrabold mt-1">Portal Pengantaran Driver Kurir</h2>
+          <p class="text-xs text-sky-100">Rute pengantaran galon, panduan Google Maps GPS, dan pencatatan galon kosong.</p>
+        </div>
+        <button onclick="loadCourierTasks()" class="bg-white text-sky-900 hover:bg-sky-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow transition flex items-center gap-2 clickable-icon">
+          <i data-lucide="rotate-cw" class="w-4 h-4 text-sky-600"></i> Muat Ulang Tugas
+        </button>
+      </div>
+
+      <div class="soft-card overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="font-bold text-slate-800 text-sm">Pesanan Siap Diantar Hari Ini</h3>
+          <span class="text-xs text-slate-500">Klik navigasi untuk petunjuk arah</span>
+        </div>
+        <div id="courier-tasks-container" class="divide-y divide-slate-100">
+          <!-- Diisi via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================== -->
+    <!-- TAB 7: DASHBOARD MASTER ADMIN (PUSAT KENDALI EKSEKUTIF)  -->
+    <!-- ======================================================== -->
+    <section id="tab-admin" class="hidden space-y-6">
+      <div class="p-6 rounded-3xl bg-gradient-to-r from-purple-800 via-indigo-900 to-slate-900 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold text-purple-200">
+            <i data-lucide="shield" class="w-3.5 h-3.5"></i> Pusat Kendali Eksekutif
+          </span>
+          <h2 class="text-2xl font-extrabold mt-1">Panel Master Administrator</h2>
+          <p class="text-xs text-purple-200">Audit keuangan platform, verifikasi legalitas depot mitra, dan pemantauan krisis air Bangka.</p>
+        </div>
+        <button onclick="loadAdminAnalytics()" class="bg-white text-purple-900 hover:bg-purple-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow transition flex items-center gap-2 clickable-icon">
+          <i data-lucide="rotate-cw" class="w-4 h-4 text-purple-600"></i> Sinkronkan Database
+        </button>
+      </div>
+
+      <!-- 4 Kartu KPI Interaktif -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div onclick="filterAuditOrders('lunas')" title="Klik untuk filter transaksi lunas" class="soft-card p-5 cursor-pointer clickable-icon">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Total Omzet (Sales)</span>
+            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600"><i data-lucide="coins" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-sales" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">Rp 0</p>
+          <span class="text-[11px] text-emerald-600 font-medium">Transaksi Lunas</span>
+        </div>
+
+        <div onclick="scrollToAuditTable()" title="Klik untuk audit transaksi" class="soft-card p-5 cursor-pointer clickable-icon">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Total Pesanan</span>
+            <div class="p-2 rounded-xl bg-sky-50 text-sky-600"><i data-lucide="shopping-bag" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-orders" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">0</p>
+          <span class="text-[11px] text-slate-500 font-medium">Semua Pesanan</span>
+        </div>
+
+        <div class="soft-card p-5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Total Pembeli</span>
+            <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600"><i data-lucide="users" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-buyers" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-2">0</p>
+          <span class="text-[11px] text-indigo-600 font-medium">Warga Terdaftar</span>
+        </div>
+
+        <div onclick="highlightTopSellerOnMap()" title="Sorot di Peta" class="soft-card p-5 cursor-pointer clickable-icon">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500">Top Seller Depot</span>
+            <div class="p-2 rounded-xl bg-amber-50 text-amber-600"><i data-lucide="award" class="w-4 h-4"></i></div>
+          </div>
+          <p id="kpi-top-seller" class="text-sm font-bold text-slate-900 mt-2 truncate">Rosihan Water</p>
+          <span class="text-[11px] text-amber-600 font-medium">Rating & Omzet Terbaik</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="soft-card p-5 space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <i data-lucide="trending-up" class="w-4 h-4 text-brand-500 clickable-icon"></i> Paket Layanan Paling Diminati
+          </h3>
+          <div id="admin-top-packages" class="space-y-2 text-xs">
+          </div>
+        </div>
+
+        <div class="soft-card p-5 space-y-3">
+          <h3 class="font-bold text-slate-900 text-sm flex items-center gap-2">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500 clickable-icon"></i> Verifikasi Legalitas Depot Mitra
+          </h3>
+          <div id="admin-pending-depots" class="space-y-3 text-xs">
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Struk Transfer -->
+      <div id="admin-audit-section" class="soft-card overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+          <h3 class="font-bold text-slate-900 text-sm">Audit Transaksi & Konfirmasi Bukti Transfer Bank / QRIS</h3>
+          <span class="text-xs text-slate-500">Persetujuan status lunas</span>
+        </div>
+        <div id="admin-audit-orders" class="divide-y divide-slate-100 text-xs">
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM BAR NAVIGASI MOBILE -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 glass-nav border-t border-slate-200 z-30 px-3 py-2 flex items-center justify-around text-[10px] font-semibold text-slate-500">
+    <button onclick="showTab('home')" class="mobile-nav-btn active flex flex-col items-center gap-1 text-brand-600 clickable-icon">
+      <i data-lucide="map-pin" class="w-5 h-5"></i> Peta GIS
+    </button>
+    <button onclick="showTab('marketplace')" class="mobile-nav-btn flex flex-col items-center gap-1 clickable-icon">
+      <i data-lucide="store" class="w-5 h-5"></i> Katalog
+    </button>
+    <button onclick="showTab('shipping')" class="mobile-nav-btn flex flex-col items-center gap-1 clickable-icon">
+      <i data-lucide="truck" class="w-5 h-5"></i> Cek Ongkir
+    </button>
+    <button id="mobile-user-tab-btn" onclick="handleMobileUserNav()" class="mobile-nav-btn flex flex-col items-center gap-1 clickable-icon">
+      <i data-lucide="user" class="w-5 h-5"></i> Akun
+    </button>
+  </nav>
+
+  <!-- ======================================================== -->
+  <!-- MODALS SISTEM (CHECKOUT, PAYMENT, LAPOR, TRACE, REVIEW)  -->
+  <!-- ======================================================== -->
+
+  <!-- Modal Checkout -->
+  <div id="order-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="shopping-cart" class="w-5 h-5 text-brand-500"></i> Form Pemesanan Air Bersih
+        </h3>
+        <button onclick="closeModal('order-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="order-form" onsubmit="submitOrder(event)" class="space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Paket yang Dipilih</label>
+          <input type="text" id="order-packet-name" readonly class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 font-bold text-slate-800">
+          <input type="hidden" id="order-packet-id">
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Pilih Depot Penyedia</label>
+          <select id="order-depot-id" onchange="updateOrderShippingLive()" required class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Pilihan Galon Fisik</label>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-brand-200 bg-brand-50 cursor-pointer">
+              <input type="radio" name="order_tipe_galon" value="tukar_galon" checked onchange="updateOrderShippingLive()" class="accent-brand-600">
+              <div>
+                <span class="font-bold text-slate-800 block text-[11px]">Tukar Galon Kosong</span>
+                <span class="text-[10px] text-slate-500">Hanya bayar isi ulang air</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer">
+              <input type="radio" name="order_tipe_galon" value="beli_galon_baru" onchange="updateOrderShippingLive()" class="accent-brand-600">
+              <div>
+                <span class="font-bold text-slate-800 block text-[11px]">Beli Galon Baru</span>
+                <span class="text-[10px] text-amber-600 font-semibold">+Rp 45.000 / galon</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Jumlah Galon</label>
+            <input type="number" id="order-qty" min="1" value="1" onchange="updateOrderShippingLive()" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Slot Waktu Antar</label>
+            <select id="order-slot-waktu" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+              <option value="Pagi (08:00 - 11:00)">Pagi (08:00 - 11:00 WIB)</option>
+              <option value="Siang (13:00 - 15:00)">Siang (13:00 - 15:00 WIB)</option>
+              <option value="Sore (16:00 - 18:00)">Sore (16:00 - 18:00 WIB)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Metode Bayar</label>
+          <select id="order-payment-method" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 focus:ring-2 focus:ring-brand-500 outline-none">
+            <option value="transfer_bank">Transfer Bank (BCA / Mandiri / BRI / Sumsel)</option>
+            <option value="qris">Scan QRIS Nasional</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Alamat Lengkap Pengantaran (Bangka)</label>
+          <textarea id="order-address" rows="2" required placeholder="Contoh: Jl. Diponegoro No. 12, Kel. Sri Menanti, Sungailiat" class="w-full border border-slate-300 rounded-xl px-3 py-2 focus:ring-2 focus:ring-brand-500 outline-none"></textarea>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Koordinat Titik Antar (Lat, Lng)</label>
+          <div class="flex gap-2">
+            <input type="text" id="order-coords" value="-1.8700000, 106.1200000" onchange="updateOrderShippingLive()" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 font-mono text-[11px] outline-none">
+            <button type="button" onclick="setOrderCoordsFromGPS()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold clickable-icon">GPS Saya</button>
+          </div>
+        </div>
+
+        <div id="order-radius-warning" class="hidden p-2.5 bg-red-50 text-red-700 rounded-xl border border-red-200 text-[11px] font-semibold flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-red-600 flex-shrink-0"></i>
+          <span id="order-radius-warning-text"></span>
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5">
+          <div class="flex justify-between"><span>Harga Paket Air:</span><span id="order-summary-subtotal" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between"><span>Biaya Galon Baru:</span><span id="order-summary-galon-baru" class="font-semibold">Rp 0</span></div>
+          <div class="flex justify-between"><span>Ongkir Kurir (Jarak <span id="order-summary-distance">0.0</span> km):</span><span id="order-summary-ongkir" class="font-semibold">Rp 0</span></div>
+          <div class="border-t border-slate-200 pt-1.5 flex justify-between text-sm font-bold text-brand-900">
+            <span>Total Pembayaran:</span><span id="order-summary-total" class="text-emerald-600">Rp 0</span>
+          </div>
+        </div>
+
+        <button type="submit" id="order-submit-btn" class="w-full btn-primary py-3 rounded-xl shadow-md transition clickable-icon">
+          Konfirmasi Pesanan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Upload Pembayaran -->
+  <div id="payment-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="receipt" class="w-5 h-5 text-emerald-600"></i> Upload Bukti Pembayaran
+        </h3>
+        <button onclick="closeModal('payment-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="payment-form" onsubmit="submitPaymentProof(event)" class="space-y-4 text-xs">
+        <input type="hidden" id="upload-order-id">
+        <div class="p-3 bg-blue-50 text-blue-900 rounded-2xl border border-blue-200 text-[11px] leading-relaxed">
+          <p class="font-bold">Informasi Rekening Resmi AIR PASTI / Depot:</p>
+          <p>• Bank Sumsel Babel: <strong>142-09-887766</strong> (a.n AIR PASTI BANGKA)</p>
+          <p>• Bank BCA: <strong>034-9988771</strong> (a.n AIR PASTI)</p>
+          <p>• QRIS: Tersedia di kasir mitra depot.</p>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Unggah Struk Transfer / Screenshot QRIS (Maks 2MB)</label>
+          <input type="file" id="payment-file-input" accept="image/jpeg,image/png,image/webp" required class="w-full border border-slate-300 rounded-xl p-2 text-xs">
+        </div>
+
+        <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-md transition clickable-icon">
+          Kirim Bukti Pembayaran
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Lapor Krisis Air Mandiri -->
+  <div id="lapor-krisis-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="alert-triangle" class="w-5 h-5 text-red-500"></i> Lapor Krisis Air Mandiri
+        </h3>
+        <button onclick="closeModal('lapor-krisis-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="lapor-krisis-form" onsubmit="submitLaporKrisis(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Nama Pelapor / Warga</label>
+          <input type="text" id="lapor-nama" required placeholder="Contoh: Pak Herman" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">No WhatsApp</label>
+          <input type="tel" id="lapor-phone" required placeholder="08xxxxxxxxxx" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Dusun / Kampung</label>
+            <input type="text" id="lapor-lokasi" required placeholder="Contoh: Air Ruai" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Kecamatan</label>
+            <select id="lapor-kecamatan" class="w-full border border-slate-300 rounded-xl px-2 py-2 outline-none">
+              <option value="Sungailiat">Sungailiat</option>
+              <option value="Merawang">Merawang</option>
+              <option value="Pemali">Pemali</option>
+              <option value="Mendo Barat">Mendo Barat</option>
+              <option value="Puding Besar">Puding Besar</option>
+              <option value="Simpang Katis">Simpang Katis</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kondisi Air Saat Ini</label>
+          <select id="lapor-kondisi" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+            <option value="kering_total">Sumur / Keran Kering Total (Darurat)</option>
+            <option value="surut_parah">Surut Parah (Hanya mengalir 1 jam)</option>
+            <option value="kotor_berbau">Air Kotor / Keruh / Berbau Karat</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Keterangan Tambahan</label>
+          <textarea id="lapor-deskripsi" rows="2" placeholder="Berapa KK yang terdampak di sekitar rumah Anda..." class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none"></textarea>
+        </div>
+
+        <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl shadow-md transition clickable-icon">
+          Kirim Laporan Krisis Air
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Traceability Segel Galon -->
+  <div id="trace-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i> Sertifikat Batch Air Galon
+        </h3>
+        <button onclick="closeModal('trace-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Masukkan Kode Segel / Scan QR Galon</label>
+          <div class="flex gap-2">
+            <input type="text" id="trace-code-input" value="AP-SGL-202611-0089" class="flex-1 font-mono uppercase border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none">
+            <button onclick="verifyTraceBatch()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs clickable-icon">Cek Mutu</button>
+          </div>
+        </div>
+
+        <div id="trace-result-card" class="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 space-y-2.5">
+          <div class="flex items-center justify-between border-b border-emerald-200/80 pb-2">
+            <span class="font-bold text-emerald-800 text-sm" id="trace-depot-name">Depot Sehat Barokah</span>
+            <span class="bg-emerald-200 text-emerald-900 text-[10px] font-bold px-2 py-0.5 rounded-full">LULUS UJI LAB</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div class="p-2 bg-white rounded-xl border border-emerald-100">
+              <span class="text-slate-400 block text-[10px]">Tingkat Keasaman (pH):</span>
+              <strong class="text-base text-slate-900" id="trace-ph">7.40</strong>
+              <span class="text-[10px] text-emerald-600 font-semibold block">Ideal Permenkes</span>
+            </div>
+            <div class="p-2 bg-white rounded-xl border border-emerald-100">
+              <span class="text-slate-400 block text-[10px]">Total Dissolved Solids:</span>
+              <strong class="text-base text-slate-900" id="trace-tds">45 ppm</strong>
+              <span class="text-[10px] text-emerald-600 font-semibold block">Sangat Murni</span>
+            </div>
+          </div>
+
+          <div class="space-y-1 text-[11px] text-slate-600 pt-1">
+            <p>• Izin Dinkes: <strong id="trace-dinkes" class="font-mono text-slate-800">DINKES/443.5/089/SGL/2026</strong></p>
+            <p>• Sertifikat Halal: <strong id="trace-halal" class="font-mono text-slate-800">ID19110009876543</strong></p>
+            <p>• Metode: <span class="text-slate-800 font-medium">Ozonisasi Aktif (O3) + Filter Karbon + Ultra Violet (UV)</span></p>
+            <p>• Lab Penguji: <span id="trace-lab" class="text-slate-800 font-medium">Labkesda Prov. Kep. Bangka Belitung</span></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Ulasan Rasa Air -->
+  <div id="review-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="star" class="w-5 h-5 text-amber-500 fill-amber-500"></i> Ulasan Kualitas Rasa Air
+        </h3>
+        <button onclick="closeModal('review-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="review-form" onsubmit="submitWaterReview(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="review-order-id">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Beri Bintang Penilaian</label>
+          <select id="review-rating" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold text-amber-600 outline-none">
+            <option value="5">★★★★★ Sangat Segar & Jernih (5/5)</option>
+            <option value="4">★★★★☆ Segar & Bersih (4/5)</option>
+            <option value="3">★★★☆☆ Cukup Baik (3/5)</option>
+            <option value="2">★★☆☆☆ Kurang Segar (2/5)</option>
+            <option value="1">★☆☆☆☆ Berbau / Keruh (1/5)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Ulasan Rasa & Pelayanan Kurir</label>
+          <textarea id="review-text" rows="3" required placeholder="Contoh: Airnya sangat segar, rasa alami, kurirnya ramah mengantar tepat waktu ke teras." class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none"></textarea>
+        </div>
+
+        <button type="submit" class="w-full btn-primary py-2.5 rounded-xl shadow-md transition clickable-icon">
+          Kirim Ulasan
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Auth (Login/Register + Captcha) -->
+  <div id="auth-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 id="auth-modal-title" class="text-lg font-bold text-slate-900">Masuk ke Akun</h3>
+        <button onclick="closeModal('auth-modal')" class="text-slate-400 hover:text-slate-600 p-1 clickable-icon"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Quick Demo Login Bar -->
+      <div class="p-3 bg-slate-100 rounded-2xl text-[11px] space-y-1.5">
+        <span class="font-bold text-slate-600 block">⚡ Quick Demo Login (Role Terpisah):</span>
+        <div class="flex gap-1.5 flex-wrap">
+          <button type="button" onclick="quickFillLogin('admin@airpasti.id', 'Admin123!')" class="px-2.5 py-1 bg-white rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 clickable-icon">Admin</button>
+          <button type="button" onclick="quickFillLogin('rosihan@water.id', 'Penjual123!')" class="px-2.5 py-1 bg-white rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 clickable-icon">Penjual Depot</button>
+          <button type="button" onclick="quickFillLogin('kurir@airpasti.id', 'Kurir123!')" class="px-2.5 py-1 bg-sky-50 rounded-lg border border-sky-300 text-sky-800 font-bold hover:bg-sky-100 clickable-icon">Kurir</button>
+          <button type="button" onclick="quickFillLogin('hery@gmail.com', 'Pembeli123!')" class="px-2.5 py-1 bg-white rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 clickable-icon">Pembeli</button>
+        </div>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-3 text-xs">
+        <div id="auth-register-fields" class="hidden space-y-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+            <input type="text" id="auth-name" placeholder="Nama" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Nomor WhatsApp / HP</label>
+            <input type="tel" id="auth-phone" placeholder="08xxxxxxxxxx" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Daftar Sebagai Peran (Role)</label>
+            <select id="auth-role" onchange="toggleDepotRegisterFields()" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+              <option value="pembeli">Pembeli (Warga / Konsumen)</option>
+              <option value="penjual">Penjual (Mitra Depot Air Isi Ulang)</option>
+              <option value="kurir">Kurir (Petugas Antar Galon)</option>
+            </select>
+          </div>
+
+          <div id="auth-depot-extra" class="hidden space-y-2 p-3 bg-slate-50 rounded-xl border border-slate-200">
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Nama Usaha Depot Air</label>
+              <input type="text" id="auth-depot-name" placeholder="Depot Air Minum Barokah" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Kecamatan di Bangka</label>
+              <input type="text" id="auth-depot-kecamatan" placeholder="Sungailiat / Pemali / Merawang" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Email</label>
+          <input type="email" id="auth-email" required placeholder="nama@email.com" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Kata Sandi (Enkripsi Bcrypt)</label>
+          <input type="password" id="auth-password" required placeholder="Minimal 6 karakter" class="w-full border border-slate-300 rounded-xl px-3 py-2 outline-none">
+        </div>
+
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+          <label class="block font-semibold text-slate-700 text-[11px]">Verifikasi Keamanan (Captcha)</label>
+          <div class="flex items-center gap-3">
+            <div id="captcha-svg-container" class="bg-white p-1 rounded-xl border border-slate-200 flex-shrink-0">
+            </div>
+            <button type="button" onclick="loadCaptcha()" title="Muat Ulang Captcha" class="p-2 text-slate-500 hover:text-brand-600 bg-white border border-slate-200 rounded-xl clickable-icon">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            </button>
+            <input type="number" id="auth-captcha-input" required placeholder="Jawaban?" class="w-24 border border-slate-300 rounded-xl px-2.5 py-2 text-center font-bold text-sm outline-none">
+          </div>
+          <input type="hidden" id="auth-captcha-id">
+        </div>
+
+        <button type="submit" id="auth-submit-btn" class="w-full btn-primary py-2.5 rounded-xl shadow-md transition clickable-icon">
+          Masuk
+        </button>
+
+        <p class="text-center text-[11px] text-slate-500">
+          <span id="auth-toggle-prompt">Belum punya akun?</span>
+          <button type="button" onclick="toggleAuthMode()" id="auth-toggle-btn" class="text-brand-600 font-bold hover:underline clickable-icon">
+            Daftar Sekarang
+          </button>
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+<!-- Modal Tambah Layanan Galon (penjual) -->
+<div id="add-service-modal" class="hidden fixed inset-0 bg-black/30 flex items-center justify-center">
+  <div class="bg-white rounded-xl p-6 w-96 shadow-lg">
+    <h2 class="text-lg font-bold mb-4">Tambah Layanan Galon Isi Ulang</h2>
+    <form id="add-service-form">
+      <div class="mb-3">
+        <label class="block text-sm font-medium mb-1">Nama Layanan</label>
+        <input type="text" name="nama_layanan" class="w-full border rounded px-2 py-1" required>
+      </div>
+      <div class="mb-3">
+        <label class="block text-sm font-medium mb-1">Harga (Rp)</label>
+        <input type="number" name="harga" class="w-full border rounded px-2 py-1" required>
+      </div>
+      <div class="mb-3">
+        <label class="block text-sm font-medium mb-1">Satuan</label>
+        <select name="satuan" class="w-full border rounded px-2 py-1" required>
+          <option value="galon">Galon</option>
+          <option value="liter">Liter</option>
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="block text-sm font-medium mb-1">Keterangan (opsional)</label>
+        <textarea name="keterangan" class="w-full border rounded px-2 py-1"></textarea>
+      </div>
+      <div class="flex justify-end space-x-2">
+        <button type="button" onclick="closeAddServiceModal()" class="px-4 py-2 bg-slate-200 rounded">Batal</button>
+        <button type="submit" class="px-4 py-2 bg-brand-500 text-white rounded">Simpan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+
+<!-- JS helpers for modal & service add -->
+<script>
+  function openAddServiceModal() {
+    document.getElementById('add-service-modal').classList.remove('hidden');
+  }
+  function closeAddServiceModal() {
+    document.getElementById('add-service-modal').classList.add('hidden');
+  }
+
+  document.getElementById('add-service-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const depotId = AppState.currentUser?.depot?.id_depot;
+    if (!depotId) {
+      alert('Anda tidak terhubung dengan depot apa pun.');
+      return;
+    }
+    const body = {
+      nama_layanan: form.nama_layanan.value.trim(),
+      harga: form.harga.value,
+      satuan: form.satuan.value,
+      keterangan: form.keterangan.value.trim()
+    };
+    try {
+      const res = await fetch(`${API_BASE}/api/marketplace/depot/${depotId}/add-service`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${AppState.token}`
+        },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert('Layanan berhasil ditambahkan!');
+        closeAddServiceModal();
+        // optional: refresh service list
+      } else {
+        alert('Gagal: ' + (data.message || 'unknown error'));
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Terjadi kesalahan jaringan.');
+    }
+  });
+
+  // Replace placeholder "contoh : budi santoso" with "Nama"
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('input[placeholder*="contoh"]')
+      .forEach(inp => inp.placeholder = 'Nama');
+  });
+</script>
+
+</html>
