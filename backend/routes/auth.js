@@ -11,6 +11,7 @@ if (!JWT_SECRET) {
 }
 
 const captchaStore = new Map();
+const CAPTCHA_TTL_MS = 2 * 60 * 1000;
 
 // Helper: Hasilkan Captcha Sederhana & Aman
 router.get('/captcha', (req, res) => {
@@ -22,7 +23,7 @@ router.get('/captcha', (req, res) => {
   // Simpan jawaban selama 5 menit
   captchaStore.set(captchaId, {
     answer,
-    expiresAt: Date.now() + 5 * 60 * 1000
+    expiresAt: Date.now() + CAPTCHA_TTL_MS
   });
 
   // Hapus captcha kedaluwarsa secara berkala
@@ -46,9 +47,18 @@ router.get('/captcha', (req, res) => {
     success: true,
     captchaId,
     question: `${num1} + ${num2} = ?`,
+    expiresIn: CAPTCHA_TTL_MS,
     svg: `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
   });
 });
+
+function verifyCaptcha(captchaId, captchaAnswer, humanConfirmed, website) {
+  if (!captchaId || !captchaAnswer) return false;
+  const challenge = captchaStore.get(captchaId);
+  captchaStore.delete(captchaId);
+  return Boolean(!website && humanConfirmed === true && challenge && Date.now() <= challenge.expiresAt
+    && challenge.answer === String(captchaAnswer).trim());
+}
 
 // Helper: Verifikasi Token JWT
 function verifyToken(req, res, next) {
@@ -70,7 +80,7 @@ function verifyToken(req, res, next) {
 // 1. REGISTRASI PENGGUNA (PEMBELI, PENJUAL, ADMIN)
 router.post('/register', async (req, res) => {
   try {
-    const { full_name, phone_number, email, password, role, captchaId, captchaAnswer, depot_name, address, kecamatan, latitude, longitude, izin_dinkes, sertifikat_halal } = req.body;
+    const { full_name, phone_number, email, password, role, captchaId, captchaAnswer, humanConfirmed, website, depot_name, address, kecamatan, latitude, longitude, izin_dinkes, sertifikat_halal } = req.body;
 
     // 1. Validasi Input Dasar
     if (!full_name || !phone_number || !email || !password || !role) {
@@ -87,14 +97,9 @@ router.post('/register', async (req, res) => {
     }
 
     // 2. Validasi Captcha
-    if (!captchaId || !captchaAnswer) {
-      return res.status(400).json({ success: false, message: 'Captcha wajib diisi untuk verifikasi keamanan.' });
-    }
-    const cachedCaptcha = captchaStore.get(captchaId);
-    if (!cachedCaptcha || Date.now() > cachedCaptcha.expiresAt || cachedCaptcha.answer !== String(captchaAnswer).trim()) {
+    if (!verifyCaptcha(captchaId, captchaAnswer, humanConfirmed, website)) {
       return res.status(400).json({ success: false, message: 'Jawaban Captcha tidak valid atau telah kedaluwarsa.' });
     }
-    captchaStore.delete(captchaId);
 
     // 3. Enkripsi Password dengan Bcrypt (Salt rounds = 10)
     const salt = await bcrypt.genSalt(10);
@@ -155,21 +160,16 @@ router.post('/register', async (req, res) => {
 // 2. LOGIN PENGGUNA DENGAN CAPTCHA
 router.post('/login', async (req, res) => {
   try {
-    const { identifier, password, captchaId, captchaAnswer } = req.body;
+    const { identifier, password, captchaId, captchaAnswer, humanConfirmed, website } = req.body;
 
     if (!identifier || !password) {
       return res.status(400).json({ success: false, message: 'Email/No HP dan password harus diisi.' });
     }
 
     // Validasi Captcha
-    if (!captchaId || !captchaAnswer) {
-      return res.status(400).json({ success: false, message: 'Captcha wajib diisi.' });
-    }
-    const cachedCaptcha = captchaStore.get(captchaId);
-    if (!cachedCaptcha || Date.now() > cachedCaptcha.expiresAt || cachedCaptcha.answer !== String(captchaAnswer).trim()) {
+    if (!verifyCaptcha(captchaId, captchaAnswer, humanConfirmed, website)) {
       return res.status(400).json({ success: false, message: 'Jawaban Captcha keliru atau sudah expired.' });
     }
-    captchaStore.delete(captchaId);
 
     const rows = await query(
       'SELECT * FROM users WHERE (email = ? OR phone_number = ?) AND is_active = 1 LIMIT 1',

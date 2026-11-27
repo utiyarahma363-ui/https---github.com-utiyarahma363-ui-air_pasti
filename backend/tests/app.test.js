@@ -30,7 +30,8 @@ async function login(identifier, password) {
     identifier,
     password,
     captchaId: captcha.captchaId,
-    captchaAnswer: String(left + right)
+    captchaAnswer: String(left + right),
+    humanConfirmed: true
   });
 }
 
@@ -119,6 +120,24 @@ async function run() {
     }, seller.token);
     ids.posOrder = pos.order.id_transaksi;
     console.log('PASS voucher creation and POS stock transaction');
+
+    const report = await request(`/app/reports?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`, 'GET', null, seller.token);
+    if (!report.report || !Array.isArray(report.report.daily) || !Array.isArray(report.report.recent_orders)) {
+      throw new Error('Seller sales report did not return the expected report shape.');
+    }
+    const adminReport = await request('/app/reports', 'GET', null, admin.token);
+    if (!adminReport.report || !adminReport.report.summary) {
+      throw new Error('Admin sales report did not return the expected summary.');
+    }
+    const buyerReport = await fetch(`http://127.0.0.1:${port}/api/app/reports`, {
+      headers: { Authorization: `Bearer ${buyer.token}` }
+    });
+    if (buyerReport.status !== 403) throw new Error('Buyer unexpectedly received access to seller sales reports.');
+    const invalidReport = await fetch(`http://127.0.0.1:${port}/api/app/reports?from=2026-02-01&to=not-a-date`, {
+      headers: { Authorization: `Bearer ${seller.token}` }
+    });
+    if (invalidReport.status !== 400) throw new Error('Sales report accepted an invalid date range.');
+    console.log('PASS seller and admin sales reports');
   } finally {
     try {
       const products = ids.product

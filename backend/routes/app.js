@@ -125,6 +125,61 @@ router.get('/products', async (req, res) => {
   }
 });
 
+router.get('/reports', verifyToken, async (req, res) => {
+  try {
+    if (!['penjual', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Laporan hanya tersedia untuk akun mitra dan admin.' });
+    }
+
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+    const to = req.query.to || new Date().toISOString().slice(0, 10);
+    const from = req.query.from || `${to.slice(0, 7)}-01`;
+    const start = Date.parse(`${from}T00:00:00Z`);
+    const end = Date.parse(`${to}T00:00:00Z`);
+    if (!datePattern.test(from) || !datePattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end)
+      || new Date(start).toISOString().slice(0, 10) !== from
+      || new Date(end).toISOString().slice(0, 10) !== to
+      || end < start || end - start > 366 * 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: 'Rentang tanggal laporan tidak valid (maksimal 366 hari).' });
+    }
+
+    const conditions = ['t.created_at >= ?', 't.created_at < DATE_ADD(?, INTERVAL 1 DAY)'];
+    const params = [from, to];
+    if (req.user.role === 'penjual') {
+      const depots = await query('SELECT id_depot FROM depot_penjual WHERE id_user = ? LIMIT 1', [req.user.id_user]);
+      if (!depots[0]) return res.status(404).json({ success: false, message: 'Profil depot belum tersedia.' });
+      conditions.push('t.id_depot = ?');
+      params.push(depots[0].id_depot);
+    }
+    const where = conditions.join(' AND ');
+    const [summary, daily, recentOrders] = await Promise.all([
+      query(`SELECT COUNT(*) AS orders,
+                    SUM(CASE WHEN t.status_bayar = 'lunas' THEN 1 ELSE 0 END) AS paid_orders,
+                    COALESCE(SUM(CASE WHEN t.status_bayar = 'lunas' THEN t.total_bayar ELSE 0 END), 0) AS sales,
+                    COALESCE(SUM(CASE WHEN t.status_bayar = 'lunas' THEN t.jumlah_galon ELSE 0 END), 0) AS units_sold,
+                    SUM(CASE WHEN t.sales_channel = 'online' THEN 1 ELSE 0 END) AS online_orders,
+                    SUM(CASE WHEN t.sales_channel = 'pos' THEN 1 ELSE 0 END) AS pos_orders
+             FROM transaksi t WHERE ${where}`, params),
+      query(`SELECT DATE(t.created_at) AS day, COUNT(*) AS orders,
+                    SUM(CASE WHEN t.status_bayar = 'lunas' THEN 1 ELSE 0 END) AS paid_orders,
+                    COALESCE(SUM(CASE WHEN t.status_bayar = 'lunas' THEN t.total_bayar ELSE 0 END), 0) AS sales
+             FROM transaksi t WHERE ${where}
+             GROUP BY DATE(t.created_at) ORDER BY day`, params),
+      query(`SELECT t.id_transaksi, t.kode_transaksi, t.total_bayar, t.status_bayar,
+                    t.sales_channel, t.created_at
+             FROM transaksi t WHERE ${where}
+             ORDER BY t.created_at DESC LIMIT 20`, params)
+    ]);
+
+    return res.json({
+      success: true,
+      report: { from, to, summary: summary[0], daily, recent_orders: recentOrders }
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.get('/dashboard', verifyToken, async (req, res) => {
   try {
     if (req.user.role === 'pembeli') {

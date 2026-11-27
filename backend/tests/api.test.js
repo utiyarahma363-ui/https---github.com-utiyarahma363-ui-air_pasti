@@ -41,7 +41,8 @@ async function runTests() {
       const [n1, n2] = q.split(' + ').map(Number);
       return {
         captchaId: res.data.captchaId,
-        captchaAnswer: (n1 + n2).toString()
+        captchaAnswer: (n1 + n2).toString(),
+        humanConfirmed: true
       };
     };
 
@@ -77,6 +78,15 @@ async function runTests() {
         captchaAnswer: '999'
       });
       assert('POST /api/auth/login (Captcha Salah)', wrongCapRes.status === 400);
+
+      const noHumanCaptcha = await solveCaptcha();
+      const noHumanRes = await request('/api/auth/login', 'POST', {
+        identifier: 'admin@airpasti.id',
+        password: 'Admin123!',
+        ...noHumanCaptcha,
+        humanConfirmed: false
+      });
+      assert('POST /api/auth/login (Verifikasi manusia tidak dicentang)', noHumanRes.status === 400);
 
       // 2.3 Login Password Salah
       const cap1 = await solveCaptcha();

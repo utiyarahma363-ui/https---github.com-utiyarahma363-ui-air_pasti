@@ -6,6 +6,10 @@ import {
 } from 'lucide-react';
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import { api, apiUrl } from './api';
+import BuyerHighlights from './features/buyer/BuyerHighlights';
+import SellerSalesReport from './features/seller/SalesReport';
+import AdminSalesReport from './features/admin/SalesReport';
+import { optimizeProductImage } from './features/shared/image';
 
 const money = (value) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0
@@ -50,10 +54,16 @@ function AuthDialog({ onClose, onSignedIn }) {
   const [busy, setBusy] = useState(false);
 
   const refreshCaptcha = useCallback(async () => {
-    try { setCaptcha(await api('/auth/captcha')); setAnswer(''); }
+    setCaptcha(null);
+    setAnswer('');
+    try { setCaptcha(await api('/auth/captcha')); }
     catch (e) { setError(e.message); }
   }, []);
-  useEffect(() => { refreshCaptcha(); }, [refreshCaptcha]);
+  useEffect(() => {
+    refreshCaptcha();
+    const timer = window.setInterval(refreshCaptcha, 90 * 1000);
+    return () => window.clearInterval(timer);
+  }, [refreshCaptcha]);
 
   async function submit(event) {
     event.preventDefault();
@@ -62,8 +72,8 @@ function AuthDialog({ onClose, onSignedIn }) {
     const form = Object.fromEntries(new FormData(event.currentTarget).entries());
     try {
       const payload = mode === 'login'
-        ? { identifier: form.identifier, password: form.password, captchaId: captcha.captchaId, captchaAnswer: answer }
-        : { ...form, role, captchaId: captcha.captchaId, captchaAnswer: answer };
+        ? { identifier: form.identifier, password: form.password, website: form.website, humanConfirmed: form.humanConfirmed === 'true', captchaId: captcha.captchaId, captchaAnswer: answer }
+        : { ...form, role, humanConfirmed: form.humanConfirmed === 'true', captchaId: captcha.captchaId, captchaAnswer: answer };
       const result = await api(`/auth/${mode}`, { method: 'POST', body: JSON.stringify(payload) });
       localStorage.setItem('air_pasti_token', result.token);
       onSignedIn(result.user);
@@ -81,6 +91,9 @@ function AuthDialog({ onClose, onSignedIn }) {
       <h2 className="mt-2 text-2xl font-bold text-prussian">{mode === 'login' ? 'Masuk ke akun' : 'Daftar akun baru'}</h2>
       <p className="mt-2 text-sm text-slate-500">Akun admin hanya dibuat melalui pengaturan server.</p>
       <form className="mt-6 space-y-4" onSubmit={submit}>
+        <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+          <input name="website" tabIndex="-1" autoComplete="off" />
+        </div>
         {mode === 'login' ? <>
           <Field label="Email atau nomor telepon" name="identifier" autoComplete="username" required />
           <Field label="Password" name="password" type="password" autoComplete="current-password" required />
@@ -95,11 +108,17 @@ function AuthDialog({ onClose, onSignedIn }) {
             <Field label="Izin Dinkes (opsional)" name="izin_dinkes" /><Field label="Sertifikat halal (opsional)" name="sertifikat_halal" />
           </div>}
         </>}
-        <div className="flex items-center gap-3 rounded-xl bg-alabaster p-3"><div className="min-w-0 flex-1"><p className="text-xs text-slate-500">Captcha</p><p className="font-semibold text-prussian">{captcha?.question || 'Memuat...'}</p></div><input aria-label="Jawaban captcha" className="focus-ring w-24 rounded-lg border border-slate-200 px-3 py-2" value={answer} onChange={(e) => setAnswer(e.target.value)} required /><Button type="button" variant="secondary" className="px-3" onClick={refreshCaptcha}>Ganti</Button></div>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-alabaster p-3">
+          {captcha?.svg ? <img src={captcha.svg} alt={`Tantangan ${captcha.question}`} width="140" height="40" className="h-10 w-[140px] rounded-md border border-slate-200 bg-white" /> : <span className="grid h-10 w-[140px] place-items-center rounded-md bg-white text-xs text-slate-500">Memuat verifikasi...</span>}
+          <label className="min-w-0 flex-1 text-xs text-slate-600">Jawab tantangan<input aria-label="Jawaban captcha" inputMode="numeric" autoComplete="off" className="focus-ring mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" value={answer} onChange={(e) => setAnswer(e.target.value)} required /></label>
+          <Button type="button" variant="secondary" className="px-3" onClick={refreshCaptcha} aria-label="Ganti tantangan captcha">Ganti</Button>
+          <p className="w-full text-[11px] text-slate-500">Tantangan otomatis diperbarui setiap 90 detik.</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input name="humanConfirmed" type="checkbox" value="true" required className="h-4 w-4 accent-prussian" />Saya manusia dan bukan robot</label>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         <Button type="submit" className="w-full" disabled={busy || !captcha}>{busy ? 'Memproses...' : mode === 'login' ? 'Masuk' : 'Buat akun'}</Button>
       </form>
-      <button className="mt-4 w-full text-center text-sm font-semibold text-muted hover:text-prussian" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>{mode === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}</button>
+      <button className="mt-4 w-full text-center text-sm font-semibold text-muted hover:text-prussian" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); refreshCaptcha(); }}>{mode === 'login' ? 'Belum punya akun? Daftar' : 'Sudah punya akun? Masuk'}</button>
     </Panel>
   </div>;
 }
@@ -109,7 +128,7 @@ function ProductCard({ product, user, onOrder, onWishlist, onChat }) {
   return <article className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-panel transition duration-200 hover:-translate-y-1 hover:border-sky-200 hover:shadow-lg">
     <div className="flex w-full flex-col">
     <div className="relative flex h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-sky-50 to-water/70">
-      {product.image_url ? <img src={apiUrl(product.image_url)} alt={product.name} className="h-full w-full object-cover" /> : <Droplets size={46} className="text-muted/70" />}
+      {product.image_url ? <img src={apiUrl(product.image_url)} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <Droplets size={46} className="text-muted/70" />}
       <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-prussian shadow-sm">{product.category}</span>
       {user?.role === 'pembeli' && <button aria-label="Simpan ke wishlist" className="focus-ring absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white text-rose-500 shadow-sm" onClick={() => onWishlist(product)}><Heart size={17} /></button>}
     </div>
@@ -260,7 +279,7 @@ function CheckoutDialog({ product, addresses, onClose, onSubmit }) {
   </div>;
 }
 
-function Dashboard({ user, data, refresh, setNotice, onOpenChat }) {
+function Dashboard({ user, data, refresh, setNotice, onOpenChat, onBrowse }) {
   const [busy, setBusy] = useState(false);
 
   async function uploadProof(orderId, file) {
@@ -273,6 +292,7 @@ function Dashboard({ user, data, refresh, setNotice, onOpenChat }) {
 
   if (user.role === 'pembeli') return <div className="space-y-5">
     <div className="flex flex-col justify-between gap-4 rounded-2xl bg-gradient-to-r from-prussian to-[#1c5d7a] p-6 text-white sm:flex-row sm:items-center"><div><p className="text-sm font-semibold uppercase tracking-wider text-sky-200">Dashboard pembeli</p><h2 className="mt-1 text-2xl font-bold">Ringkasan kebutuhan air</h2><p className="mt-1 text-sm text-sky-100">Pantau pesanan, alamat, wishlist, dan transaksi dalam satu tempat.</p></div><div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm"><span className="block text-xs text-sky-200">Status akun</span><b>{user.full_name}</b></div></div>
+    <BuyerHighlights data={data} onBrowse={onBrowse} />
     <div className="grid gap-4 sm:grid-cols-2"><Stat icon={PackageCheck} label="Total pesanan" value={data.summary?.order_count || 0} /><Stat icon={ShoppingBag} label="Belanja terbayar" value={money(data.summary?.spend)} /></div>
     <Panel><h3 className="text-lg font-bold text-prussian">Riwayat pesanan</h3><div className="mt-4 divide-y divide-slate-100">{data.orders?.length ? data.orders.map((o) => <div key={o.id_transaksi} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><b className="text-prussian">{o.nama_paket}</b><p className="text-sm text-slate-500">{o.kode_transaksi} · {o.nama_depot} · {money(o.total_bayar)}</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full bg-water px-2.5 py-1 text-xs font-semibold">{o.status_bayar} · {o.status_pengiriman}</span>{o.status_bayar === 'menunggu_bukti' && <label className="cursor-pointer rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-prussian">Unggah bukti<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => e.target.files[0] && uploadProof(o.id_transaksi, e.target.files[0])} /></label>}{o.status_pengiriman === 'diantar' && <Button className="px-3 py-1.5 text-xs" onClick={async () => { try { await api(`/app/orders/${o.id_transaksi}/confirm`, { method: 'PATCH' }); setNotice('Penerimaan pesanan dikonfirmasi.'); refresh(); } catch (e) { setNotice(e.message); } }}>Pesanan tiba</Button>}</div></div>) : <p className="py-5 text-sm text-slate-500">Belum ada transaksi. Pilih produk dari katalog untuk mulai memesan.</p>}</div></Panel>
     <Panel><h3 className="text-lg font-bold text-prussian">Riwayat retur & ulasan</h3><div className="mt-3 divide-y divide-slate-100">{data.orders?.filter((o) => o.status_pengiriman === 'selesai').map((o) => <div key={o.id_transaksi} className="py-3"><b className="text-prussian">{o.nama_paket}</b><BuyerOrderFeedback order={o} refresh={refresh} setNotice={setNotice} /></div>)}{!data.orders?.some((o) => o.status_pengiriman === 'selesai') && <p className="text-sm text-slate-500">Opsi ulasan dan retur tersedia setelah pesanan diterima.</p>}</div></Panel>
@@ -283,8 +303,9 @@ function Dashboard({ user, data, refresh, setNotice, onOpenChat }) {
   if (user.role === 'penjual') return <div className="space-y-5">
     <div className="rounded-2xl bg-gradient-to-r from-prussian to-[#1c5d7a] p-6 text-white"><p className="text-sm font-semibold uppercase tracking-wider text-sky-200">Seller center</p><h2 className="mt-1 text-2xl font-bold">{data.depot?.nama_depot || 'Dashboard penjual'}</h2><p className="mt-2 text-sm text-sky-100">Status verifikasi depot: <b className="text-white">{data.depot?.status_verifikasi}</b></p></div>
     <div className="grid gap-4 sm:grid-cols-2"><Stat icon={ShoppingBag} label="Pesanan online" value={data.summary?.order_count || 0} /><Stat icon={ChartNoAxesCombined} label="Penjualan terbayar" value={money(data.summary?.sales)} /></div>
+    <SellerSalesReport />
     <div className="grid gap-5 lg:grid-cols-2">
-      <Panel><h3 className="text-lg font-bold text-prussian">Tambah produk</h3><form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await api('/app/seller/products', { method: 'POST', body: new FormData(e.currentTarget) }); e.currentTarget.reset(); setNotice('Produk disimpan ke katalog.'); await refresh(); } catch (err) { setNotice(err.message); } finally { setBusy(false); } }}>
+      <Panel><h3 className="text-lg font-bold text-prussian">Tambah produk</h3><form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const form = new FormData(e.currentTarget); const image = form.get('image'); try { if (image?.size) form.set('image', await optimizeProductImage(image)); await api('/app/seller/products', { method: 'POST', body: form }); e.currentTarget.reset(); setNotice('Produk disimpan ke katalog.'); await refresh(); } catch (err) { setNotice(err.message); } finally { setBusy(false); } }}>
         <Field label="Nama produk / paket" name="name" required /><div className="grid grid-cols-2 gap-3"><Field label="Harga (Rp)" name="price" type="number" min="1" required /><Field label="Stok" name="stock" type="number" min="0" required /></div>
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Kategori" name="category" defaultValue="air-minum" /><label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Pengiriman</span><select name="delivery_mode" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5"><option value="keduanya">Kurir atau ambil</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select></label></div><label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Deskripsi</span><textarea name="description" rows="2" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" /></label>
         <label className="block text-sm font-medium text-slate-700">Foto JPG/PNG/WebP<input name="image" type="file" accept="image/png,image/jpeg,image/webp" className="mt-1.5 block w-full text-sm" /></label><Button disabled={busy}><Box size={16} />Simpan produk</Button>
@@ -307,6 +328,7 @@ function Dashboard({ user, data, refresh, setNotice, onOpenChat }) {
   return <div className="space-y-5">
     <div className="rounded-2xl bg-gradient-to-r from-prussian to-[#1c5d7a] p-6 text-white"><p className="text-sm font-semibold uppercase tracking-wider text-sky-200">Control room</p><h2 className="mt-1 text-2xl font-bold">Dashboard administrator</h2><p className="mt-2 text-sm text-sky-100">Ringkasan dihitung langsung dari transaksi dan pengguna MySQL.</p></div>
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat icon={ChartNoAxesCombined} label="Penjualan lunas" value={money(data.summary?.sales)} /><Stat icon={PackageCheck} label="Total pesanan" value={data.summary?.orders || 0} /><Stat icon={Store} label="Pembeli terdaftar" value={data.summary?.buyers || 0} /><Stat icon={Activity} label="Produk terlaris" value={data.top_products?.[0]?.name || '—'} note={data.top_products?.[0] ? `${data.top_products[0].quantity} unit` : 'Belum ada transaksi'} /></div>
+    <AdminSalesReport />
     <div className="grid gap-5 lg:grid-cols-2"><Panel><h3 className="text-lg font-bold text-prussian">Top seller</h3><div className="mt-3 divide-y divide-slate-100">{data.top_sellers?.map((s, i) => <div key={s.name} className="flex items-center justify-between py-3"><div className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-lg bg-water font-bold text-prussian">{i + 1}</span><div><b>{s.name}</b><p className="text-xs text-slate-500">{s.kecamatan} · {s.orders} pesanan</p></div></div><b>{money(s.sales)}</b></div>)}</div></Panel><Panel><h3 className="text-lg font-bold text-prussian">Produk paling diminati</h3><div className="mt-3 divide-y divide-slate-100">{data.top_products?.map((p) => <div key={p.name} className="flex justify-between py-3"><b>{p.name}</b><span className="text-sm text-muted">{p.quantity} unit · {p.orders} pesanan</span></div>)}</div></Panel></div>
     <Panel><h3 className="text-lg font-bold text-prussian">Pesanan terbaru</h3><div className="mt-3 divide-y divide-slate-100">{data.recent_orders?.map((o) => <div key={o.id_transaksi} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><b>{o.kode_transaksi} · {o.nama_paket}</b><p className="text-sm text-slate-500">{o.buyer_name} · {o.nama_depot} · {money(o.total_bayar)}</p></div>{o.status_bayar === 'menunggu_verifikasi' && <div className="flex gap-2"><Button className="px-3 py-2 text-xs" onClick={async () => { try { await api(`/admin/verify-payment/${o.id_transaksi}`, { method: 'PATCH', body: JSON.stringify({ status_bayar: 'lunas' }) }); setNotice('Pembayaran diverifikasi.'); refresh(); } catch (e) { setNotice(e.message); } }}>Setujui</Button><Button variant="secondary" className="px-3 py-2 text-xs" onClick={async () => { try { await api(`/admin/verify-payment/${o.id_transaksi}`, { method: 'PATCH', body: JSON.stringify({ status_bayar: 'ditolak' }) }); setNotice('Pembayaran ditolak.'); refresh(); } catch (e) { setNotice(e.message); } }}>Tolak</Button></div>}</div>)}</div></Panel>
     <Panel><h3 className="text-lg font-bold text-prussian">Pengajuan retur</h3><div className="mt-3 divide-y divide-slate-100">{data.pending_returns?.map((item) => <div key={item.id_return} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><b>{item.kode_transaksi} · {item.buyer_name}</b><p className="text-sm text-slate-500">{item.reason} · {item.description}</p></div><div className="flex gap-2"><Button className="px-3 py-2 text-xs" onClick={async () => { try { await api(`/app/admin/returns/${item.id_return}`, { method: 'PATCH', body: JSON.stringify({ status: 'disetujui' }) }); setNotice('Retur disetujui.'); refresh(); } catch (e) { setNotice(e.message); } }}>Setujui</Button><Button variant="secondary" className="px-3 py-2 text-xs" onClick={async () => { try { await api(`/app/admin/returns/${item.id_return}`, { method: 'PATCH', body: JSON.stringify({ status: 'ditolak' }) }); setNotice('Retur ditolak.'); refresh(); } catch (e) { setNotice(e.message); } }}>Tolak</Button></div></div>)}{!data.pending_returns?.length && <p className="py-3 text-sm text-slate-500">Tidak ada pengajuan retur yang menunggu.</p>}</div></Panel>
@@ -433,7 +455,7 @@ export default function App() {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><select aria-label="Metode pembayaran" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">Semua pembayaran</option><option value="transfer_bank">Transfer</option><option value="qris">QRIS</option><option value="e_wallet">Dompet digital</option><option value="cod">COD</option></select><select aria-label="Metode pengiriman" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={delivery} onChange={(e) => setDelivery(e.target.value)}><option value="">Semua pengiriman</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select><select aria-label="Tipe penjual" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={sellerType} onChange={(e) => setSellerType(e.target.value)}><option value="">Semua tipe penjual</option><option value="depot_isi_ulang">Depot isi ulang</option><option value="amdk">AMDK</option><option value="pengeboran">Pengeboran</option><option value="filter">Filter air</option></select></div>
         {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={(item) => user?.role === 'pembeli' ? setSelectedProduct(item) : user ? setNotice('Checkout hanya tersedia untuk akun pembeli.') : setShowAuth(true)} onWishlist={saveWishlist} onChat={(product) => user ? setChatProduct({ id_user: product.seller_id, name: product.seller_name, currentUserId: user.id_user }) : setShowAuth(true)} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk aktif</h2><p className="mt-1 text-sm text-slate-500">Produk muncul setelah depot terverifikasi dan menambahkan katalog.</p></Panel>}
       </div>}
-      {page === 'dashboard' && user && <Dashboard user={user} data={dashboard} refresh={refreshDashboard} setNotice={setNotice} onOpenChat={(target) => setChatProduct({ ...target, currentUserId: user.id_user })} />}
+      {page === 'dashboard' && user && <Dashboard user={user} data={dashboard} refresh={refreshDashboard} setNotice={setNotice} onBrowse={() => setPage('katalog')} onOpenChat={(target) => setChatProduct({ ...target, currentUserId: user.id_user })} />}
       {page === 'dashboard' && !user && <Panel className="py-14 text-center"><ShieldCheck className="mx-auto text-muted" size={34} /><h2 className="mt-3 text-xl font-bold text-prussian">Masuk untuk membuka dashboard</h2><Button className="mt-4" onClick={() => setShowAuth(true)}>Masuk atau daftar</Button></Panel>}
     </main>
     <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><span>© AIR PASTI · Informasi dan layanan air bersih Bangka</span><span>Informasi kualitas air memerlukan pengujian resmi dan pembaruan rutin.</span></div></footer>
