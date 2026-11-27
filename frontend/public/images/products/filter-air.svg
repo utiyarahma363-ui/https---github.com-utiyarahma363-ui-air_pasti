@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="none">
+  <defs><linearGradient id="bg" x1="68" y1="49" x2="744" y2="562" gradientUnits="userSpaceOnUse"><stop stop-color="#EAFBFF"/><stop offset="1" stop-color="#C7EFF5"/></linearGradient><linearGradient id="tank" x1="288" y1="159" x2="512" y2="449" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#C9DCE5"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h800v600H0z"/><circle cx="641" cy="117" r="93" fill="#fff" fill-opacity=".52"/><circle cx="145" cy="486" r="115" fill="#fff" fill-opacity=".4"/>
+  <path d="M210 458h378" stroke="#637F92" stroke-width="18" stroke-linecap="round"/><path d="M249 458V184h29v274m262 0V184h29v274" stroke="#637F92" stroke-width="12"/>
+  <rect x="273" y="163" width="254" height="295" rx="38" fill="url(#tank)" stroke="#fff" stroke-width="12"/>
+  <path d="M298 246h204v88H298z" fill="#0B1F3A"/><text x="400" y="281" fill="#fff" font-family="Arial,sans-serif" font-size="20" font-weight="700" text-anchor="middle" letter-spacing="2">AIR PASTI</text><text x="400" y="310" fill="#A5F3FC" font-family="Arial,sans-serif" font-size="14" font-weight="600" text-anchor="middle">WATER FILTER</text>
+  <path d="M323 205h154m-154 189h154" stroke="#9CB8C4" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="350" cy="358" r="9" fill="#163D59"/><circle cx="377" cy="358" r="9" fill="#163D59"/><circle cx="404" cy="358" r="9" fill="#163D59"/><circle cx="431" cy="358" r="9" fill="#163D59"/><circle cx="458" cy="358" r="9" fill="#163D59"/>
+  <path d="M400 120v42m0 296v41" stroke="#087EAA" stroke-width="14" stroke-linecap="round"/><path d="M383 105c-12 16-18 24-18 35a18 18 0 1 0 36 0c0-11-6-19-18-35Zm34 370c-10 14-15 21-15 30a15 15 0 1 0 30 0c0-9-5-16-15-30Z" fill="#22B8D5"/>
+  <rect x="284" y="507" width="232" height="44" rx="22" fill="#fff"/><text x="400" y="535" fill="#0B1F3A" font-family="Arial,sans-serif" font-size="17" font-weight="700" text-anchor="middle" letter-spacing="2">FILTER BERTINGKAT</text>
+</svg>

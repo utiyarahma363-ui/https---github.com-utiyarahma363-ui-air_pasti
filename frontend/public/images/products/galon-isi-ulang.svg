@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="84" y1="53" x2="700" y2="575" gradientUnits="userSpaceOnUse"><stop stop-color="#DDF8FC"/><stop offset="1" stop-color="#B6E9F3"/></linearGradient>
+    <linearGradient id="jug" x1="300" y1="165" x2="492" y2="504" gradientUnits="userSpaceOnUse"><stop stop-color="#F6FEFF" stop-opacity=".96"/><stop offset="1" stop-color="#52C7DF" stop-opacity=".82"/></linearGradient>
+    <linearGradient id="water" x1="339" y1="276" x2="469" y2="477" gradientUnits="userSpaceOnUse"><stop stop-color="#32C2DE"/><stop offset="1" stop-color="#087EAA"/></linearGradient>
+    <filter id="shadow" x="226" y="107" width="348" height="469" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="17"/></filter>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h800v600H0z"/><circle cx="640" cy="111" r="95" fill="#fff" fill-opacity=".4"/><circle cx="137" cy="482" r="124" fill="#fff" fill-opacity=".35"/>
+  <ellipse cx="400" cy="506" fill="#0B5672" fill-opacity=".17" rx="157" ry="31" filter="url(#shadow)"/>
+  <path d="M336 105c0-25 20-45 45-45h38c25 0 45 20 45 45v45h-35v-34h-58v34h-35v-45Z" fill="#087EAA"/>
+  <path d="M316 145h168c19 0 34 15 34 34v26c0 18 10 34 27 43 26 15 43 42 43 73v112c0 51-41 92-92 92H304c-51 0-92-41-92-92V321c0-31 17-58 43-73 17-9 27-25 27-43v-26c0-19 15-34 34-34Z" fill="url(#jug)" stroke="#fff" stroke-width="12"/>
+  <path d="M273 312c31-20 66 17 102-1 35-18 59-9 91 5 31 13 67-10 91-1v118c0 39-32 71-71 71H313c-39 0-71-32-71-71V327c10-4 20-9 31-15Z" fill="url(#water)" fill-opacity=".91"/>
+  <path d="M299 264c0-17 14-31 31-31h103c17 0 31 14 31 31v20H299v-20Z" fill="#E9FCFF" fill-opacity=".72"/>
+  <path d="M400 313c-27 35-43 52-43 74a43 43 0 1 0 86 0c0-22-16-39-43-74Z" fill="#E7FCFF" fill-opacity=".9"/>
+  <path d="M327 390h146" stroke="#fff" stroke-opacity=".42" stroke-width="8" stroke-linecap="round"/>
+  <rect x="282" y="188" width="236" height="47" rx="23.5" fill="#0B1F3A"/><text x="400" y="219" fill="#fff" font-family="Arial,sans-serif" font-size="21" font-weight="700" text-anchor="middle" letter-spacing="3">AIR BERSIH</text>
+</svg>

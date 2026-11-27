@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="none">
+  <defs><linearGradient id="bg" x1="67" y1="37" x2="744" y2="571" gradientUnits="userSpaceOnUse"><stop stop-color="#E9FCFF"/><stop offset="1" stop-color="#C5EAF1"/></linearGradient><linearGradient id="pipe" x1="386" y1="167" x2="407" y2="498" gradientUnits="userSpaceOnUse"><stop stop-color="#5C7790"/><stop offset=".5" stop-color="#D4E5EA"/><stop offset="1" stop-color="#567189"/></linearGradient></defs>
+  <path fill="url(#bg)" d="M0 0h800v600H0z"/><circle cx="652" cy="112" r="90" fill="#fff" fill-opacity=".5"/><path d="M0 421c129-31 245-38 354-10 111 28 257 30 446-17v206H0V421Z" fill="#84CDAF" fill-opacity=".58"/><path d="M0 471c176-34 281-30 414-4 118 23 245 18 386-20v153H0V471Z" fill="#40B4C8" fill-opacity=".45"/>
+  <path d="M318 225h162l-18 219H336l-18-219Z" fill="#C5AF89"/><path d="M338 242h122l-14 187H352l-14-187Z" fill="#7B9BA4"/><path d="M350 254h98v169h-98z" fill="#47BBDD" fill-opacity=".75"/><path d="M362 274v137" stroke="#BDF5FF" stroke-width="9" stroke-linecap="round"/>
+  <path d="M375 109h50v293h-50z" fill="url(#pipe)" stroke="#fff" stroke-width="8"/><path d="M346 114h108v38H346z" fill="#0B1F3A"/><path d="M369 94c0-13 10-23 23-23h16c13 0 23 10 23 23v20h-62V94Z" fill="#087EAA"/>
+  <path d="M333 190h135" stroke="#087EAA" stroke-width="13" stroke-linecap="round"/><circle cx="334" cy="190" r="21" fill="#22B8D5"/><circle cx="468" cy="190" r="21" fill="#22B8D5"/>
+  <path d="M375 399c-18 25-28 37-28 53a28 28 0 1 0 56 0c0-16-10-28-28-53Z" fill="#E8FCFF"/>
+  <rect x="212" y="486" width="376" height="54" rx="27" fill="#0B1F3A"/><text x="400" y="521" fill="#fff" font-family="Arial,sans-serif" font-size="19" font-weight="700" text-anchor="middle" letter-spacing="2">SURVEI · BOR · UJI AIR</text>
+</svg>

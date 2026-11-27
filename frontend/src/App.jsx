@@ -36,6 +36,74 @@ function Field({ label, className = '', ...props }) {
   </label>;
 }
 
+function productImageUrl(imageUrl) {
+  if (!imageUrl) return null;
+  return imageUrl.startsWith('/images/') ? imageUrl : apiUrl(imageUrl);
+}
+
+function ProductDetailDialog({ product, user, onClose, onOrder, onWishlist, onChat }) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') onClose();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const image = productImageUrl(product.image_url);
+  const price = Number(product.promo_price ?? product.price);
+  const paymentLabels = {
+    transfer_bank: 'Transfer bank',
+    qris: 'QRIS',
+    e_wallet: 'Dompet digital',
+    cod: 'Bayar di tempat'
+  };
+  const deliveryLabel = {
+    kurir_depot: 'Diantar kurir depot',
+    ambil_di_depot: 'Ambil di depot',
+    keduanya: 'Kurir atau ambil di depot'
+  };
+
+  return <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-prussian/60 p-3 backdrop-blur-sm sm:p-6" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <section role="dialog" aria-modal="true" aria-labelledby="product-detail-title" className="relative my-auto grid max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white shadow-2xl md:grid-cols-2">
+      <button onClick={onClose} className="focus-ring absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/95 text-prussian shadow-md" aria-label="Tutup detail produk"><X size={20} /></button>
+      <div className="relative min-h-64 bg-gradient-to-br from-sky-50 to-water md:min-h-[500px]">
+        {image ? <img src={image} alt={product.name} className="absolute inset-0 h-full w-full object-cover" /> : <div className="grid h-full min-h-64 place-items-center"><Droplets size={76} className="text-aqua-600" /></div>}
+        <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold capitalize text-prussian shadow">{product.category?.replaceAll('-', ' ') || 'Produk air bersih'}</span>
+        {product.seller_name?.includes('(Demo)') && <span className="absolute bottom-4 left-4 rounded-full bg-slate-900/80 px-3 py-1.5 text-xs font-bold text-white">GAMBAR & PRODUK DEMO</span>}
+      </div>
+      <div className="flex flex-col p-5 sm:p-7">
+        <p className="text-xs font-bold uppercase tracking-[.18em] text-muted">Informasi produk</p>
+        <h2 id="product-detail-title" className="mt-2 pr-7 text-2xl font-bold leading-tight text-prussian sm:text-3xl">{product.name}</h2>
+        <p className="mt-2 text-sm text-slate-500">{product.seller_name} · {product.kecamatan}</p>
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <p className="text-3xl font-extrabold text-aqua-600">{money(price)}</p>
+          {product.promo_price != null && Number(product.promo_price) < Number(product.price) && <p className="pb-1 text-sm text-slate-400 line-through">{money(product.price)}</p>}
+          <span className="mb-1 rounded-full bg-amber-50 px-2.5 py-1 text-sm font-bold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span>
+        </div>
+        <p className="mt-5 text-sm leading-6 text-slate-600">{product.description || 'Produk air bersih dari depot mitra AIR PASTI.'}</p>
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-sand p-3"><p className="text-xs text-slate-500">Ketersediaan</p><p className="mt-1 font-bold text-prussian">{Number(product.stock) > 0 ? `${product.stock} tersedia` : 'Stok habis'}</p></div>
+          <div className="rounded-xl bg-sand p-3"><p className="text-xs text-slate-500">Satuan</p><p className="mt-1 font-bold capitalize text-prussian">{product.unit || 'per unit'}</p></div>
+          {product.weight_gram > 0 && <div className="rounded-xl bg-sand p-3"><p className="text-xs text-slate-500">Perkiraan berat</p><p className="mt-1 font-bold text-prussian">{Number(product.weight_gram).toLocaleString('id-ID')} gram</p></div>}
+          <div className="rounded-xl bg-sand p-3"><p className="text-xs text-slate-500">Toko</p><p className="mt-1 flex items-center gap-1.5 font-bold text-prussian">{product.seller_name?.includes('(Demo)') ? 'Data simulasi' : <><BadgeCheck size={15} className="text-emerald-600" /> Mitra terverifikasi</>}</p></div>
+        </div>
+        <div className="mt-4 space-y-3 rounded-xl border border-slate-100 p-4">
+          <div className="flex items-start gap-2 text-sm text-slate-600"><Truck size={17} className="mt-0.5 shrink-0 text-muted" /><span>{deliveryLabel[product.delivery_mode] || 'Kurir atau ambil di depot'}</span></div>
+          <div className="flex items-start gap-2 text-sm text-slate-600"><BadgeCheck size={17} className="mt-0.5 shrink-0 text-muted" /><span>{String(product.payment_methods || '').split(',').filter(Boolean).map((method) => paymentLabels[method] || method).join(' · ') || 'Metode pembayaran dikonfirmasi saat pemesanan'}</span></div>
+        </div>
+        <div className="mt-auto grid gap-2 pt-5 sm:grid-cols-[1fr_auto_auto]">
+          <Button className="min-h-12 bg-aqua-600 text-prussian hover:bg-aqua-500" disabled={Number(product.stock) < 1} onClick={() => onOrder(product)}><ShoppingBag size={17} />Pesan produk</Button>
+          {user?.role === 'pembeli' && <>
+            <Button variant="secondary" className="min-h-12" aria-label="Simpan produk ke wishlist" onClick={() => onWishlist(product)}><Heart size={17} /></Button>
+            <Button variant="secondary" className="min-h-12" onClick={() => onChat(product)}><MessageCircle size={17} />Chat</Button>
+          </>}
+        </div>
+      </div>
+    </section>
+  </div>;
+}
+
 function MapView({ crisis, sources, depots }) {
   return <div className="h-[360px] overflow-hidden rounded-xl border border-slate-200">
     <MapContainer center={[-2.1, 106.0]} zoom={8} scrollWheelZoom={false} className="h-full w-full">
@@ -125,19 +193,20 @@ function AuthDialog({ onClose, onSignedIn }) {
   </div>;
 }
 
-function ProductCard({ product, user, onOrder, onWishlist, onChat }) {
+function ProductCard({ product, user, onOrder, onChat, onOpenDetails }) {
   const price = product.promo_price == null ? product.price : product.promo_price;
   return <article className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-panel transition duration-200 hover:-translate-y-1 hover:border-sky-200 hover:shadow-lg">
     <div className="flex w-full flex-col">
-    <div className="relative flex h-40 items-center justify-center overflow-hidden bg-gradient-to-br from-sky-50 to-water/70">
-      {product.image_url ? <img src={apiUrl(product.image_url)} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <Droplets size={46} className="text-muted/70" />}
+    <button type="button" onClick={() => onOpenDetails(product)} aria-label={`Lihat detail ${product.name}`} className="focus-ring relative block h-48 w-full overflow-hidden bg-gradient-to-br from-sky-50 to-water/70 text-left">
+      {product.image_url ? <img src={productImageUrl(product.image_url)} alt={product.name} loading="lazy" decoding="async" width="800" height="600" className="h-full w-full object-cover transition duration-300 hover:scale-105" /> : <span className="grid h-full place-items-center"><Droplets size={46} className="text-muted/70" /></span>}
       <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-prussian shadow-sm">{product.category}</span>
-      {user?.role === 'pembeli' && <button aria-label="Simpan ke wishlist" className="focus-ring absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white text-rose-500 shadow-sm" onClick={() => onWishlist(product)}><Heart size={17} /></button>}
-    </div>
+      {product.seller_name?.includes('(Demo)') && <span className="absolute bottom-3 left-3 rounded-full bg-slate-900/75 px-2.5 py-1 text-[10px] font-bold text-white">DEMO</span>}
+    </button>
     <div className="flex flex-1 flex-col p-4">
-      <div className="flex items-start justify-between gap-2"><h3 className="font-bold leading-snug text-prussian">{product.name}</h3>{product.seller_name?.includes('(Demo)') ? <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">DEMO</span> : <BadgeCheck size={18} className="shrink-0 text-emerald-700" aria-label="Depot terverifikasi" />}</div>
+      <div className="flex items-start justify-between gap-2"><button type="button" onClick={() => onOpenDetails(product)} className="focus-ring rounded text-left font-bold leading-snug text-prussian hover:text-aqua-600">{product.name}</button>{product.seller_name?.includes('(Demo)') ? <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">DEMO</span> : <BadgeCheck size={18} className="shrink-0 text-emerald-700" aria-label="Depot terverifikasi" />}</div>
       <p className="mt-1 text-sm text-slate-500">{product.seller_name} · {product.kecamatan}</p>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-slate-600">{product.description || 'Produk air bersih dari depot mitra Bangka.'}</p>
+      <button type="button" onClick={() => onOpenDetails(product)} className="focus-ring mt-2 inline-flex w-fit items-center gap-1 text-xs font-bold text-aqua-600 hover:text-prussian">Lihat detail <ArrowRight size={14} /></button>
       <div className="mt-auto pt-4"><div className="flex items-end justify-between gap-2"><div><p className="text-xl font-bold text-aqua-600">{money(price)}</p><p className="text-xs text-slate-500">{product.unit} · stok {product.stock}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span></div>
       <div className="mt-3 grid grid-cols-2 gap-2"><Button onClick={() => onOrder(product)} disabled={product.stock < 1} className="bg-aqua-600 text-prussian hover:bg-aqua-500"><ShoppingBag size={16} />Pesan</Button>{user?.role === 'pembeli' && <Button variant="secondary" onClick={() => onChat(product)}><MessageCircle size={16} />Chat</Button>}</div></div>
     </div>
@@ -356,6 +425,7 @@ export default function App() {
   const [minRating, setMinRating] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [detailProduct, setDetailProduct] = useState(null);
   const [chatProduct, setChatProduct] = useState(null);
   const [savedAddresses, setSavedAddresses] = useState([]);
 
@@ -392,6 +462,17 @@ export default function App() {
     if (!user) return setShowAuth(true);
     try { await api(`/app/wishlist/${product.id_product}`, { method: 'POST' }); setNotice('Produk disimpan ke wishlist.'); }
     catch (e) { setNotice(e.message); }
+  }
+  function openCheckout(product) {
+    setDetailProduct(null);
+    if (user?.role === 'pembeli') setSelectedProduct(product);
+    else if (user) setNotice('Checkout hanya tersedia untuk akun pembeli.');
+    else setShowAuth(true);
+  }
+  function openProductChat(product) {
+    setDetailProduct(null);
+    if (user) setChatProduct({ id_user: product.seller_id, name: product.seller_name, currentUserId: user.id_user });
+    else setShowAuth(true);
   }
   async function submitOrder(event) {
     event.preventDefault();
@@ -461,7 +542,7 @@ export default function App() {
         ].map(([label, note, Icon]) => <button key={label} onClick={() => { if (label === 'Terdekat') setPage('peta'); }} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-md"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-prussian"><Icon size={21} /></span><span><b className="block text-sm text-prussian">{label}</b><span className="text-xs text-slate-500">{note}</span></span></button>)}</section>
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm font-semibold uppercase tracking-wider text-muted">Rekomendasi untuk Anda</p><h2 className="mt-1 text-2xl font-bold text-prussian">Produk & depot air bersih</h2></div><div className="grid grid-cols-2 gap-2 sm:flex"><select className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Semua kategori</option>{[...new Set(products.map((p) => p.category))].map((c) => <option key={c}>{c}</option>)}</select><select className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={minRating} onChange={(e) => setMinRating(e.target.value)}><option value="">Semua penilaian</option><option value="4">4★ ke atas</option><option value="3">3★ ke atas</option></select></div></div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><select aria-label="Metode pembayaran" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">Semua pembayaran</option><option value="transfer_bank">Transfer</option><option value="qris">QRIS</option><option value="e_wallet">Dompet digital</option><option value="cod">COD</option></select><select aria-label="Metode pengiriman" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={delivery} onChange={(e) => setDelivery(e.target.value)}><option value="">Semua pengiriman</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select><select aria-label="Tipe penjual" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={sellerType} onChange={(e) => setSellerType(e.target.value)}><option value="">Semua tipe penjual</option><option value="depot_isi_ulang">Depot isi ulang</option><option value="amdk">AMDK</option><option value="pengeboran">Pengeboran</option><option value="filter">Filter air</option></select></div>
-        {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={(item) => user?.role === 'pembeli' ? setSelectedProduct(item) : user ? setNotice('Checkout hanya tersedia untuk akun pembeli.') : setShowAuth(true)} onWishlist={saveWishlist} onChat={(product) => user ? setChatProduct({ id_user: product.seller_id, name: product.seller_name, currentUserId: user.id_user }) : setShowAuth(true)} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk aktif</h2><p className="mt-1 text-sm text-slate-500">Produk muncul setelah depot terverifikasi dan menambahkan katalog.</p></Panel>}
+        {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={openCheckout} onChat={openProductChat} onOpenDetails={setDetailProduct} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk aktif</h2><p className="mt-1 text-sm text-slate-500">Produk muncul setelah depot terverifikasi dan menambahkan katalog.</p></Panel>}
       </div>}
       {page === 'kualitas' && <WaterQuality depots={depots} />}
       {page === 'lapor' && <CrisisReport onNotice={setNotice} />}
@@ -474,6 +555,7 @@ export default function App() {
     </nav>
 
     {showAuth && <AuthDialog onClose={() => setShowAuth(false)} onSignedIn={(next) => { setUser(next); setPage('dashboard'); refreshDashboard(); }} />}
+    {detailProduct && <ProductDetailDialog product={detailProduct} user={user} onClose={() => setDetailProduct(null)} onOrder={openCheckout} onWishlist={saveWishlist} onChat={openProductChat} />}
     {selectedProduct && <CheckoutDialog product={selectedProduct} addresses={savedAddresses} onClose={() => setSelectedProduct(null)} onSubmit={submitOrder} />}
     {chatProduct && <ChatDialog target={chatProduct} onClose={() => setChatProduct(null)} setNotice={setNotice} />}
   </div>;

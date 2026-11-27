@@ -77,6 +77,7 @@ Buka URL Vite yang ditampilkan (umumnya `http://localhost:5173`). API berjalan d
 - Akun pembeli, penjual, dan admin dengan captcha, bcrypt, JWT, serta pembatasan akses berdasarkan role.
 - Katalog penjual, stok, pencarian/filter, wishlist, chat, checkout, voucher, alamat, ongkir berdasarkan jarak/radius depot, unggah bukti pembayaran, dan riwayat pembeli.
 - POS depot mencatat pelanggan/transaksi dan mengurangi stok secara transaksional.
+- Kartu produk dapat dibuka untuk detail lengkap; produk demo memakai ilustrasi SVG lokal agar gambar produk selalu tersedia tanpa layanan gambar pihak ketiga.
 - Dashboard penjual dan admin; analitik penjualan, pesanan, pembeli, produk terlaris, top seller, verifikasi depot/pembayaran, serta pengajuan retur.
 - Ongkir menggunakan konfigurasi internal `shipping_services` dan perhitungan jarak Haversine. Integrasi provider kurir eksternal belum dikonfigurasi karena belum ada provider/API key yang ditentukan.
 

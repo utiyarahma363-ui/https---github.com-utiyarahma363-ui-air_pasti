@@ -36,6 +36,7 @@ const PRODUCTS = [
     stock: 120,
     promoPrice: 7000,
     weight: 19000,
+    imageUrl: '/images/products/galon-isi-ulang.svg',
     delivery: 'keduanya'
   },
   {
@@ -49,6 +50,7 @@ const PRODUCTS = [
     stock: 40,
     promoPrice: null,
     weight: 76000,
+    imageUrl: '/images/products/paket-mingguan.svg',
     delivery: 'kurir_depot'
   },
   {
@@ -62,6 +64,7 @@ const PRODUCTS = [
     stock: 20,
     promoPrice: 110000,
     weight: 304000,
+    imageUrl: '/images/products/paket-bulanan.svg',
     delivery: 'kurir_depot'
   },
   {
@@ -75,6 +78,7 @@ const PRODUCTS = [
     stock: 35,
     promoPrice: null,
     weight: 14400,
+    imageUrl: '/images/products/air-kemasan.svg',
     delivery: 'keduanya'
   },
   {
@@ -88,6 +92,7 @@ const PRODUCTS = [
     stock: 5,
     promoPrice: null,
     weight: 0,
+    imageUrl: '/images/products/sumur-bor.svg',
     delivery: 'keduanya'
   },
   {
@@ -101,6 +106,7 @@ const PRODUCTS = [
     stock: 12,
     promoPrice: null,
     weight: 0,
+    imageUrl: '/images/products/filter-air.svg',
     delivery: 'keduanya'
   }
 ];
@@ -226,7 +232,7 @@ async function ensureProduct(connection, depotId, product, packageId) {
   );
   const values = [
     product.category,
-    null,
+    product.imageUrl,
     product.weight,
     product.stock,
     product.promoPrice,
