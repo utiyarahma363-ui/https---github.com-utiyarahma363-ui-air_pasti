@@ -81,18 +81,30 @@ function verifyToken(req, res, next) {
 router.post('/register', async (req, res) => {
   try {
     const { full_name, phone_number, email, password, role, captchaId, captchaAnswer, humanConfirmed, website, depot_name, address, kecamatan, latitude, longitude, izin_dinkes, sertifikat_halal } = req.body;
+    const fullName = typeof full_name === 'string' ? full_name.trim() : '';
+    const phoneNumber = typeof phone_number === 'string' ? phone_number.trim() : '';
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    const normalizedRole = typeof role === 'string' ? role.trim() : '';
 
     // 1. Validasi Input Dasar
-    if (!full_name || !phone_number || !email || !password || !role) {
+    if (!fullName || !phoneNumber || !normalizedEmail || typeof password !== 'string' || !normalizedRole) {
       return res.status(400).json({ success: false, message: 'Semua kolom wajib diisi.' });
     }
-    if (!['pembeli', 'penjual'].includes(role)) {
+    if (!['pembeli', 'penjual'].includes(normalizedRole)) {
       return res.status(400).json({ success: false, message: 'Role pendaftaran hanya pembeli atau penjual.' });
     }
-    if (String(password).length < 8) {
+    if (password.length < 8) {
       return res.status(400).json({ success: false, message: 'Password minimal 8 karakter.' });
     }
-    if (role === 'penjual' && (!depot_name || !address || !kecamatan || latitude == null || longitude == null)) {
+    if (fullName.length > 150 || phoneNumber.length > 30 || normalizedEmail.length > 190
+      || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return res.status(400).json({ success: false, message: 'Nama, email, atau nomor telepon tidak valid.' });
+    }
+    if (!/^(\+62|62|0)8[1-9][0-9]{6,11}$/.test(phoneNumber)) {
+      return res.status(400).json({ success: false, message: 'Nomor telepon harus menggunakan format Indonesia yang valid.' });
+    }
+    if (normalizedRole === 'penjual' && (!depot_name || !address || !kecamatan
+      || !Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude)))) {
       return res.status(400).json({ success: false, message: 'Profil depot dan koordinat wajib diisi untuk pendaftaran penjual.' });
     }
 
@@ -102,13 +114,12 @@ router.post('/register', async (req, res) => {
     }
 
     // 3. Enkripsi Password dengan Bcrypt (Salt rounds = 10)
-    const salt = await bcrypt.genSalt(10);
-    const password_hash = await bcrypt.hash(password, salt);
+    const passwordHash = await bcrypt.hash(password, 10);
 
     const newUser = await transaction(async (connection) => {
       const [existing] = await connection.query(
         'SELECT id_user FROM users WHERE email = ? OR phone_number = ? FOR UPDATE',
-        [email, phone_number]
+        [normalizedEmail, phoneNumber]
       );
       if (existing.length) {
         const duplicateError = new Error('Email atau Nomor HP sudah terdaftar.');
@@ -118,16 +129,16 @@ router.post('/register', async (req, res) => {
 
       const [insertRes] = await connection.query(
         'INSERT INTO users (full_name, phone_number, email, password_hash, role) VALUES (?, ?, ?, ?, ?)',
-        [full_name, phone_number, email, password_hash, role]
+        [fullName, phoneNumber, normalizedEmail, passwordHash, normalizedRole]
       );
-      if (role === 'penjual') {
+      if (normalizedRole === 'penjual') {
         await connection.query(
           `INSERT INTO depot_penjual (id_user, nama_depot, alamat, kecamatan, latitude, longitude, izin_dinkes, sertifikat_halal, status_verifikasi)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
           [insertRes.insertId, depot_name, address, kecamatan, Number(latitude), Number(longitude), izin_dinkes || 'Belum diverifikasi', sertifikat_halal || 'Belum diverifikasi']
         );
       }
-      return { id_user: insertRes.insertId, full_name, email, phone_number, role };
+      return { id_user: insertRes.insertId, full_name: fullName, email: normalizedEmail, phone_number: phoneNumber, role: normalizedRole };
     });
 
     // Terbitkan Token JWT
@@ -149,8 +160,11 @@ router.post('/register', async (req, res) => {
       }
     });
   } catch (error) {
-    if (error.statusCode === 409) {
-      return res.status(409).json({ success: false, message: error.message });
+    if (error.statusCode === 409 || error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ success: false, message: 'Email atau nomor HP sudah terdaftar.' });
+    }
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
     }
     console.error('Register error:', error);
     res.status(500).json({ success: false, message: 'Terjadi kesalahan sistem saat registrasi.' });
@@ -161,8 +175,9 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { identifier, password, captchaId, captchaAnswer, humanConfirmed, website } = req.body;
+    const normalizedIdentifier = typeof identifier === 'string' ? identifier.trim() : '';
 
-    if (!identifier || !password) {
+    if (!normalizedIdentifier || typeof password !== 'string' || !password) {
       return res.status(400).json({ success: false, message: 'Email/No HP dan password harus diisi.' });
     }
 
@@ -173,7 +188,7 @@ router.post('/login', async (req, res) => {
 
     const rows = await query(
       'SELECT * FROM users WHERE (email = ? OR phone_number = ?) AND is_active = 1 LIMIT 1',
-      [identifier, identifier]
+      [normalizedIdentifier.toLowerCase(), normalizedIdentifier]
     );
     const user = rows[0];
 

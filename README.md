@@ -74,7 +74,7 @@ Buka URL Vite yang ditampilkan (umumnya `http://localhost:5173`). API berjalan d
 - Peta Leaflet titik krisis, sumber air, dan depot; laporan krisis dicatat ke MySQL.
 - Halaman publik kualitas air menampilkan pH/TDS dan tanggal pengujian yang benar-benar tercatat; depot tanpa hasil uji ditandai jelas, bukan diberi angka contoh.
 - Form laporan krisis menerima pinpoint GPS atau koordinat manual dan membatasi titik laporan ke wilayah Pulau Bangka.
-- Akun pembeli, penjual, dan admin dengan captcha, bcrypt, JWT, serta pembatasan akses berdasarkan role.
+- Pendaftaran pembeli/penjual tersimpan secara transaksional di MySQL dengan hash bcrypt; akun langsung mendapat sesi login dan dapat login kembali menggunakan email atau nomor telepon. Pendaftaran penjual sekaligus membuat profil depot berstatus pending; akun admin hanya dibuat melalui pengaturan server.
 - Katalog penjual, stok, pencarian/filter, wishlist, chat, checkout, voucher, alamat, ongkir berdasarkan jarak/radius depot, unggah bukti pembayaran, dan riwayat pembeli.
 - POS depot mencatat pelanggan/transaksi dan mengurangi stok secara transaksional.
 - Kartu produk dapat dibuka untuk detail lengkap; produk demo memakai ilustrasi SVG lokal agar gambar produk selalu tersedia tanpa layanan gambar pihak ketiga.

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowRight, BadgeCheck, Box, ChartNoAxesCombined, Droplets,
   FlaskConical, Heart, LogIn, LogOut, MapPin, Menu, MessageCircle, PackageCheck,
   Search, ShieldCheck, ShoppingBag, Store, TriangleAlert, Truck, X
 } from 'lucide-react';
-import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
+import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from 'react-leaflet';
 import { api, apiUrl } from './api';
 import BuyerHighlights from './features/buyer/BuyerHighlights';
 import SellerSalesReport from './features/seller/SalesReport';
@@ -17,6 +17,11 @@ const money = (value) => new Intl.NumberFormat('id-ID', {
   style: 'currency', currency: 'IDR', maximumFractionDigits: 0
 }).format(Number(value || 0));
 const crisisColors = { berat: '#b34238', sedang: '#d28a2f', ringan: '#51826a' };
+const hasValidCoordinates = (latitude, longitude) => latitude != null && longitude != null
+  && latitude !== '' && longitude !== ''
+  && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude))
+  && Number(latitude) >= -90 && Number(latitude) <= 90
+  && Number(longitude) >= -180 && Number(longitude) <= 180;
 
 function Button({ children, variant = 'primary', className = '', ...props }) {
   const styles = variant === 'secondary'
@@ -41,6 +46,18 @@ function productImageUrl(imageUrl) {
   return imageUrl.startsWith('/images/') ? imageUrl : apiUrl(imageUrl);
 }
 
+function getProductImageUrl(product) {
+  if (product.image_url) return productImageUrl(product.image_url);
+  const details = `${product.category || ''} ${product.name || ''}`.toLowerCase();
+  const image = /sumur|bor/.test(details) ? 'sumur-bor.svg'
+    : /filter/.test(details) ? 'filter-air.svg'
+      : /kemasan|botol|amdk/.test(details) ? 'air-kemasan.svg'
+        : /bulan/.test(details) ? 'paket-bulanan.svg'
+          : /minggu|langganan/.test(details) ? 'paket-mingguan.svg'
+            : 'galon-isi-ulang.svg';
+  return `/images/products/${image}`;
+}
+
 function ProductDetailDialog({ product, user, onClose, onOrder, onWishlist, onChat }) {
   useEffect(() => {
     function handleKeyDown(event) {
@@ -50,7 +67,7 @@ function ProductDetailDialog({ product, user, onClose, onOrder, onWishlist, onCh
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const image = productImageUrl(product.image_url);
+  const image = getProductImageUrl(product);
   const price = Number(product.promo_price ?? product.price);
   const paymentLabels = {
     transfer_bank: 'Transfer bank',
@@ -104,13 +121,59 @@ function ProductDetailDialog({ product, user, onClose, onOrder, onWishlist, onCh
   </div>;
 }
 
-function MapView({ crisis, sources, depots }) {
-  return <div className="h-[360px] overflow-hidden rounded-xl border border-slate-200">
+function LocationMarker({ markerKey, position, color, radius, selectedKey, onSelect, title, children }) {
+  const markerRef = useRef(null);
+  const map = useMap();
+  const selected = selectedKey === markerKey;
+  const [latitude, longitude] = position;
+
+  useEffect(() => {
+    if (!selected) return;
+    map.flyTo([latitude, longitude], Math.max(map.getZoom(), 13), { duration: 0.6 });
+    markerRef.current?.openPopup();
+  }, [latitude, longitude, map, selected]);
+
+  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${position[0]},${position[1]}`;
+  return <CircleMarker
+    ref={markerRef}
+    center={position}
+    radius={selected ? radius + 3 : radius}
+    pathOptions={{ color, fillOpacity: 0.85, weight: selected ? 4 : 2 }}
+    eventHandlers={{ click: () => onSelect({ key: markerKey, position, title }) }}
+  >
+    <Popup>
+      <div className="min-w-40 space-y-1">
+        <div className="font-bold text-prussian">{children}</div>
+        <a href={mapUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-9 items-center gap-1 font-semibold text-sky-700 underline">
+          <MapPin size={14} /> Buka lokasi di Google Maps
+        </a>
+      </div>
+    </Popup>
+  </CircleMarker>;
+}
+
+function MapView({ crisis, sources, depots, selectedKey, onSelectLocation }) {
+  return <div id="air-pasti-map" className="h-[360px] overflow-hidden rounded-xl border border-slate-200">
     <MapContainer center={[-2.1, 106.0]} zoom={8} scrollWheelZoom={false} className="h-full w-full">
       <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-      {crisis.map((p) => <CircleMarker key={`c${p.id_titik}`} center={[Number(p.latitude), Number(p.longitude)]} radius={9} pathOptions={{ color: crisisColors[p.tingkat_krisis], fillOpacity: 0.75 }}><Popup><b>{p.nama_lokasi}</b><br />Krisis {p.tingkat_krisis}<br />{p.kecamatan}, {p.kabupaten}</Popup></CircleMarker>)}
-      {sources.filter((p) => p.latitude != null && p.longitude != null).map((p) => <CircleMarker key={`s${p.id_sumber}`} center={[Number(p.latitude), Number(p.longitude)]} radius={6} pathOptions={{ color: '#397b99', fillOpacity: 0.85 }}><Popup><b>{p.nama_sumber}</b><br />{p.jenis} · {p.kualitas_air || 'belum diuji'}</Popup></CircleMarker>)}
-      {depots.map((p) => <CircleMarker key={`d${p.id_depot}`} center={[Number(p.latitude), Number(p.longitude)]} radius={7} pathOptions={{ color: '#244c3a', fillOpacity: 0.85 }}><Popup><b>{p.nama_depot}</b><br />{p.kecamatan}</Popup></CircleMarker>)}
+      {crisis.filter((point) => hasValidCoordinates(point.latitude, point.longitude)).map((point) => {
+        const position = [Number(point.latitude), Number(point.longitude)];
+        return <LocationMarker key={`crisis-${point.id_titik}`} markerKey={`crisis-${point.id_titik}`} position={position} radius={9} color={crisisColors[point.tingkat_krisis]} selectedKey={selectedKey} onSelect={onSelectLocation} title={point.nama_lokasi}>
+          <>{point.nama_lokasi}<br />Krisis {point.tingkat_krisis}<br />{point.kecamatan}, {point.kabupaten || 'Bangka'}{point.jumlah_rumah_terdampak ? <><br />{Number(point.jumlah_rumah_terdampak).toLocaleString('id-ID')} rumah terdampak</> : null}{point.keterangan ? <><br />{point.keterangan}</> : null}</>
+        </LocationMarker>;
+      })}
+      {sources.filter((point) => hasValidCoordinates(point.latitude, point.longitude)).map((point) => {
+        const position = [Number(point.latitude), Number(point.longitude)];
+        return <LocationMarker key={`source-${point.id_sumber}`} markerKey={`source-${point.id_sumber}`} position={position} radius={7} color="#087eaa" selectedKey={selectedKey} onSelect={onSelectLocation} title={point.nama_sumber || point.jenis}>
+          <>{point.nama_sumber || point.jenis}<br />{point.jenis} · {point.kualitas_air || 'kualitas belum dicatat'}{point.kedalaman_meter ? <><br />Kedalaman {point.kedalaman_meter} m</> : null}</>
+        </LocationMarker>;
+      })}
+      {depots.filter((point) => hasValidCoordinates(point.latitude, point.longitude)).map((point) => {
+        const position = [Number(point.latitude), Number(point.longitude)];
+        return <LocationMarker key={`depot-${point.id_depot}`} markerKey={`depot-${point.id_depot}`} position={position} radius={8} color="#059669" selectedKey={selectedKey} onSelect={onSelectLocation} title={point.nama_depot}>
+          <>{point.nama_depot}<br />{point.alamat}<br />{point.kecamatan}{point.phone_number ? <><br />Tel. {point.phone_number}</> : null}</>
+        </LocationMarker>;
+      })}
     </MapContainer>
   </div>;
 }
@@ -198,7 +261,7 @@ function ProductCard({ product, user, onOrder, onChat, onOpenDetails }) {
   return <article className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-panel transition duration-200 hover:-translate-y-1 hover:border-sky-200 hover:shadow-lg">
     <div className="flex w-full flex-col">
     <button type="button" onClick={() => onOpenDetails(product)} aria-label={`Lihat detail ${product.name}`} className="focus-ring relative block h-48 w-full overflow-hidden bg-gradient-to-br from-sky-50 to-water/70 text-left">
-      {product.image_url ? <img src={productImageUrl(product.image_url)} alt={product.name} loading="lazy" decoding="async" width="800" height="600" className="h-full w-full object-cover transition duration-300 hover:scale-105" /> : <span className="grid h-full place-items-center"><Droplets size={46} className="text-muted/70" /></span>}
+      <img src={getProductImageUrl(product)} alt={product.name} loading="lazy" decoding="async" width="800" height="600" className="h-full w-full object-cover transition duration-300 hover:scale-105" />
       <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-prussian shadow-sm">{product.category}</span>
       {product.seller_name?.includes('(Demo)') && <span className="absolute bottom-3 left-3 rounded-full bg-slate-900/75 px-2.5 py-1 text-[10px] font-bold text-white">DEMO</span>}
     </button>
@@ -416,6 +479,7 @@ export default function App() {
   const [crisis, setCrisis] = useState([]);
   const [sources, setSources] = useState([]);
   const [depots, setDepots] = useState([]);
+  const [selectedMapLocation, setSelectedMapLocation] = useState(null);
   const [dashboard, setDashboard] = useState(null);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
@@ -428,6 +492,11 @@ export default function App() {
   const [detailProduct, setDetailProduct] = useState(null);
   const [chatProduct, setChatProduct] = useState(null);
   const [savedAddresses, setSavedAddresses] = useState([]);
+
+  function focusMapLocation(location) {
+    setSelectedMapLocation(location);
+    document.getElementById('air-pasti-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
   const refreshData = useCallback(async () => {
     try {
@@ -524,8 +593,21 @@ export default function App() {
       {notice && <div role="status" className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-prussian"><span>{notice}</span><button aria-label="Tutup notifikasi" onClick={() => setNotice('')}><X size={17} /></button></div>}
       {page === 'peta' && <div className="space-y-6">
         <section className="grid items-center gap-6 rounded-3xl bg-prussian px-6 py-8 text-white sm:px-9 sm:py-10 lg:grid-cols-[1.2fr_.8fr]"><div><p className="text-sm font-semibold uppercase tracking-[.2em] text-sky-200">Data publik · Bangka</p><h1 className="mt-3 max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">Temukan air bersih. Pahami kondisi wilayah.</h1><p className="mt-4 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">Peta titik krisis, sumber air, dan depot mitra dalam satu layanan informasi yang mudah diakses.</p><Button variant="secondary" className="mt-6" onClick={() => setPage('katalog')}>Jelajahi depot <ArrowRight size={16} /></Button></div><div className="grid grid-cols-3 gap-3">{[['Titik krisis', crisis.length, 'text-red-200'], ['Sumber air', sources.length, 'text-sky-200'], ['Depot mitra', depots.length, 'text-emerald-200']].map(([label, count, color]) => <div key={label} className="rounded-2xl border border-white/15 bg-white/5 p-4"><p className={`text-xs ${color}`}>{label}</p><p className="mt-2 text-3xl font-bold">{count}</p></div>)}</div></section>
-        <div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><Panel><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-prussian">Peta kondisi air Bangka</h2><p className="mt-1 text-sm text-slate-500">Titik krisis · sumber air · depot terverifikasi</p></div><div className="flex flex-wrap gap-3 text-xs"><span>🔴 Krisis berat</span><span>🔵 Sumber air</span><span>🟢 Depot</span></div></div><MapView crisis={crisis} sources={sources} depots={depots} /></Panel><Panel><h2 className="text-xl font-bold text-prussian">Lokasi prioritas</h2><p className="mt-1 text-sm text-slate-500">Data perlu diperbarui dan diverifikasi petugas lapangan.</p><div className="mt-3 space-y-2">{crisis.slice(0, 5).map((p) => <article key={p.id_titik} className="rounded-xl bg-alabaster p-3"><div className="flex items-center justify-between gap-2"><b className="text-prussian">{p.nama_lokasi}</b><span className="rounded-full px-2 py-1 text-xs font-bold capitalize text-white" style={{ backgroundColor: crisisColors[p.tingkat_krisis] }}>{p.tingkat_krisis}</span></div><p className="mt-1 text-xs text-slate-500">{p.kecamatan}, {p.kabupaten || 'Bangka'}</p><p className="mt-2 text-sm text-slate-600">{p.keterangan || 'Belum ada keterangan tambahan.'}</p></article>)}</div></Panel></div>
-        <Panel><h2 className="text-xl font-bold text-prussian">Sumber air terdata</h2><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{sources.map((s) => <div key={s.id_sumber} className="rounded-xl border border-slate-100 p-4"><div className="flex items-start justify-between"><b>{s.nama_sumber || s.jenis}</b><Droplets size={17} className="text-muted" /></div><p className="mt-1 text-sm text-slate-500">{s.jenis} · {s.kualitas_air || 'kualitas belum dicatat'}</p></div>)}</div></Panel>
+        <div className="grid gap-5 lg:grid-cols-[1.35fr_.65fr]"><Panel><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold text-prussian">Peta kondisi air Bangka</h2><p className="mt-1 text-sm text-slate-500">Pilih penanda atau kartu lokasi untuk melihat posisi lebih dekat.</p></div><div className="flex flex-wrap gap-3 text-xs"><span>🔴 Krisis berat</span><span>🔵 Sumber air</span><span>🟢 Depot</span></div></div><MapView crisis={crisis} sources={sources} depots={depots} selectedKey={selectedMapLocation?.key} onSelectLocation={setSelectedMapLocation} /></Panel><Panel><h2 className="text-xl font-bold text-prussian">Lokasi prioritas</h2><p className="mt-1 text-sm text-slate-500">Pilih lokasi untuk menyorotnya di peta.</p><div className="mt-3 space-y-2">{crisis.slice(0, 5).map((p) => {
+          const key = `crisis-${p.id_titik}`;
+          const mappable = hasValidCoordinates(p.latitude, p.longitude);
+          return <button type="button" key={p.id_titik} disabled={!mappable} onClick={() => focusMapLocation({ key, position: [Number(p.latitude), Number(p.longitude)], title: p.nama_lokasi })} aria-pressed={selectedMapLocation?.key === key} className={`w-full rounded-xl p-3 text-left transition focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${selectedMapLocation?.key === key ? 'bg-sky-50 ring-2 ring-sky-500' : 'bg-alabaster hover:bg-sky-50'}`}><div className="flex items-center justify-between gap-2"><b className="text-prussian">{p.nama_lokasi}</b><span className="rounded-full px-2 py-1 text-xs font-bold capitalize text-white" style={{ backgroundColor: crisisColors[p.tingkat_krisis] }}>{p.tingkat_krisis}</span></div><p className="mt-1 text-xs text-slate-500">{p.kecamatan}, {p.kabupaten || 'Bangka'}</p><p className="mt-2 text-sm text-slate-600">{p.keterangan || 'Belum ada keterangan tambahan.'}</p><span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-sky-700"><MapPin size={14} />{mappable ? 'Lihat di peta' : 'Koordinat belum tersedia'}</span></button>;
+        })}</div></Panel></div>
+        <Panel><h2 className="text-xl font-bold text-prussian">Sumber air terdata</h2><p className="mt-1 text-sm text-slate-500">Pilih sumber air untuk melihat lokasinya di peta.</p><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{sources.map((s) => {
+          const key = `source-${s.id_sumber}`;
+          const mappable = hasValidCoordinates(s.latitude, s.longitude);
+          return <button type="button" key={s.id_sumber} disabled={!mappable} onClick={() => focusMapLocation({ key, position: [Number(s.latitude), Number(s.longitude)], title: s.nama_sumber || s.jenis })} aria-pressed={selectedMapLocation?.key === key} className={`rounded-xl border p-4 text-left transition focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${selectedMapLocation?.key === key ? 'border-sky-400 bg-sky-50' : 'border-slate-100 hover:border-sky-200 hover:bg-sky-50'}`}><span className="flex items-start justify-between gap-2"><b>{s.nama_sumber || s.jenis}</b><Droplets size={17} className="shrink-0 text-muted" /></span><span className="mt-1 block text-sm text-slate-500">{s.jenis} · {s.kualitas_air || 'kualitas belum dicatat'}</span><span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-sky-700"><MapPin size={14} />{mappable ? 'Lihat di peta' : 'Koordinat belum tersedia'}</span></button>;
+        })}</div></Panel>
+        <Panel><h2 className="text-xl font-bold text-prussian">Depot mitra terverifikasi</h2><p className="mt-1 text-sm text-slate-500">Pilih depot untuk melihat lokasinya di peta.</p><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{depots.map((depot) => {
+          const key = `depot-${depot.id_depot}`;
+          const mappable = hasValidCoordinates(depot.latitude, depot.longitude);
+          return <button type="button" key={depot.id_depot} disabled={!mappable} onClick={() => focusMapLocation({ key, position: [Number(depot.latitude), Number(depot.longitude)], title: depot.nama_depot })} aria-pressed={selectedMapLocation?.key === key} className={`rounded-xl border p-4 text-left transition focus-ring disabled:cursor-not-allowed disabled:opacity-60 ${selectedMapLocation?.key === key ? 'border-emerald-400 bg-emerald-50' : 'border-slate-100 hover:border-emerald-200 hover:bg-emerald-50'}`}><span className="flex items-start justify-between gap-2"><b>{depot.nama_depot}</b><Store size={17} className="shrink-0 text-muted" /></span><span className="mt-1 block text-sm text-slate-500">{depot.kecamatan}</span><span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-sky-700"><MapPin size={14} />{mappable ? 'Lihat di peta' : 'Koordinat belum tersedia'}</span></button>;
+        })}</div></Panel>
       </div>}
 
       {page === 'katalog' && <div className="space-y-6">

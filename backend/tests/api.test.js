@@ -1,4 +1,5 @@
 const http = require('http');
+const bcrypt = require('bcryptjs');
 const app = require('../server');
 const { initDatabase, closeDatabase, query } = require('../config/db');
 
@@ -48,7 +49,7 @@ async function runTests() {
 
     let passedTests = 0;
     let totalTests = 0;
-    const cleanup = { userId: null, reportId: null, packageId: null, orderId: null };
+    const cleanup = { userId: null, sellerUserId: null, reportId: null, packageId: null, orderId: null };
 
     const assert = (name, condition, extraInfo = '') => {
       totalTests++;
@@ -122,15 +123,111 @@ async function runTests() {
       const testEmail = `user_${Date.now()}@test.id`;
       const testPhone = `0899${Math.floor(Math.random() * 89999999 + 10000000)}`;
       const regRes = await request('/api/auth/register', 'POST', {
-        full_name: 'Tester Otomatis',
-        phone_number: testPhone,
-        email: testEmail,
+        full_name: ' Tester Otomatis ',
+        phone_number: ` ${testPhone} `,
+        email: testEmail.toUpperCase(),
         password: 'UserBaru123!',
         role: 'pembeli',
         ...capReg
       });
       cleanup.userId = regRes.data?.user?.id_user;
       assert('POST /api/auth/register (User Baru & Bcrypt)', regRes.status === 201 && !!regRes.data.token);
+
+      const registeredAccount = await query(
+        'SELECT id_user, full_name, phone_number, email, password_hash, role, is_active FROM users WHERE id_user = ?',
+        [cleanup.userId]
+      );
+      assert(
+        'Registrasi tersimpan di MySQL dengan password bcrypt',
+        registeredAccount.length === 1
+          && registeredAccount[0].email === testEmail
+          && registeredAccount[0].full_name === 'Tester Otomatis'
+          && registeredAccount[0].phone_number === testPhone
+          && registeredAccount[0].role === 'pembeli'
+          && Number(registeredAccount[0].is_active) === 1
+          && registeredAccount[0].password_hash !== 'UserBaru123!'
+          && await bcrypt.compare('UserBaru123!', registeredAccount[0].password_hash)
+      );
+
+      const capDuplicateRegister = await solveCaptcha();
+      const duplicateRegRes = await request('/api/auth/register', 'POST', {
+        full_name: 'Akun Duplikat',
+        phone_number: `0897${Math.floor(Math.random() * 89999999 + 10000000)}`,
+        email: testEmail.toUpperCase(),
+        password: 'UserBaru123!',
+        role: 'pembeli',
+        ...capDuplicateRegister
+      });
+      assert('Email terdaftar tidak dapat didaftarkan ulang', duplicateRegRes.status === 409);
+
+      const registeredProfile = await request('/api/auth/me', 'GET', null, {
+        'Authorization': `Bearer ${regRes.data.token}`
+      });
+      assert(
+        'Token registrasi langsung dapat mengakses profil',
+        registeredProfile.status === 200 && registeredProfile.data.user?.id_user === cleanup.userId
+      );
+
+      const capRegisteredEmail = await solveCaptcha();
+      const registeredEmailLogin = await request('/api/auth/login', 'POST', {
+        identifier: testEmail.toUpperCase(),
+        password: 'UserBaru123!',
+        ...capRegisteredEmail
+      });
+      assert(
+        'Akun baru dapat login kembali menggunakan email',
+        registeredEmailLogin.status === 200 && registeredEmailLogin.data.user?.id_user === cleanup.userId
+      );
+
+      const capRegisteredPhone = await solveCaptcha();
+      const registeredPhoneLogin = await request('/api/auth/login', 'POST', {
+        identifier: testPhone,
+        password: 'UserBaru123!',
+        ...capRegisteredPhone
+      });
+      assert(
+        'Akun baru dapat login kembali menggunakan nomor telepon',
+        registeredPhoneLogin.status === 200 && registeredPhoneLogin.data.user?.id_user === cleanup.userId
+      );
+
+      const sellerEmail = `mitra_${Date.now()}@test.id`;
+      const sellerPhone = `0898${Math.floor(Math.random() * 89999999 + 10000000)}`;
+      const capSellerRegister = await solveCaptcha();
+      const sellerRegRes = await request('/api/auth/register', 'POST', {
+        full_name: 'Mitra Tester Otomatis',
+        phone_number: sellerPhone,
+        email: sellerEmail,
+        password: 'MitraBaru123!',
+        role: 'penjual',
+        depot_name: 'Depot Tester Otomatis',
+        address: 'Alamat demo Sungailiat',
+        kecamatan: 'Sungailiat',
+        latitude: -1.8667,
+        longitude: 106.1167,
+        ...capSellerRegister
+      });
+      cleanup.sellerUserId = sellerRegRes.data?.user?.id_user;
+      const registeredDepot = cleanup.sellerUserId
+        ? await query('SELECT id_depot, status_verifikasi FROM depot_penjual WHERE id_user = ?', [cleanup.sellerUserId])
+        : [];
+      assert(
+        'Pendaftaran penjual menyimpan akun dan depot pending ke MySQL',
+        sellerRegRes.status === 201
+          && !!sellerRegRes.data.token
+          && registeredDepot.length === 1
+          && registeredDepot[0].status_verifikasi === 'pending'
+      );
+
+      const capSellerLogin = await solveCaptcha();
+      const sellerLoginAfterRegister = await request('/api/auth/login', 'POST', {
+        identifier: sellerEmail,
+        password: 'MitraBaru123!',
+        ...capSellerLogin
+      });
+      assert(
+        'Akun penjual baru langsung dapat login',
+        sellerLoginAfterRegister.status === 200 && sellerLoginAfterRegister.data.user?.id_user === cleanup.sellerUserId
+      );
 
       // 2.7 Proteksi RBAC: Pembeli DILARANG akses endpoint admin (403 Forbidden)
       const rbacDenied = await request('/api/admin/analytics', 'GET', null, {
@@ -277,6 +374,7 @@ async function runTests() {
         if (cleanup.orderId) await query('DELETE FROM transaksi WHERE id_transaksi = ?', [cleanup.orderId]);
         if (cleanup.packageId) await query('DELETE FROM paket_layanan WHERE id_paket = ?', [cleanup.packageId]);
         if (cleanup.reportId) await query('DELETE FROM laporan_krisis_warga WHERE id_laporan = ?', [cleanup.reportId]);
+        if (cleanup.sellerUserId) await query('DELETE FROM users WHERE id_user = ?', [cleanup.sellerUserId]);
         if (cleanup.userId) await query('DELETE FROM users WHERE id_user = ?', [cleanup.userId]);
       } catch (cleanupError) {
         console.error('❌ Failed to clean API test fixtures:', cleanupError);
