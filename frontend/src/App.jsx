@@ -413,7 +413,7 @@ function CheckoutDialog({ product, addresses, onClose, onSubmit }) {
   </div>;
 }
 
-function Dashboard({ user, data, refresh, setNotice, onOpenChat, onBrowse }) {
+function Dashboard({ user, data, refresh, refreshCatalog, setNotice, onOpenChat, onBrowse }) {
   const [busy, setBusy] = useState(false);
 
   async function uploadProof(orderId, file) {
@@ -439,9 +439,16 @@ function Dashboard({ user, data, refresh, setNotice, onOpenChat, onBrowse }) {
     <div className="grid gap-4 sm:grid-cols-2"><Stat icon={ShoppingBag} label="Pesanan online" value={data.summary?.order_count || 0} /><Stat icon={ChartNoAxesCombined} label="Penjualan terbayar" value={money(data.summary?.sales)} /></div>
     <SellerSalesReport />
     <div className="grid gap-5 lg:grid-cols-2">
-      <Panel><h3 className="text-lg font-bold text-prussian">Tambah produk</h3><form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); setBusy(true); const form = new FormData(e.currentTarget); const image = form.get('image'); try { if (image?.size) form.set('image', await optimizeProductImage(image)); await api('/app/seller/products', { method: 'POST', body: form }); e.currentTarget.reset(); setNotice('Produk disimpan ke katalog.'); await refresh(); } catch (err) { setNotice(err.message); } finally { setBusy(false); } }}>
-        <Field label="Nama produk / paket" name="name" required /><div className="grid grid-cols-2 gap-3"><Field label="Harga (Rp)" name="price" type="number" min="1" required /><Field label="Stok" name="stock" type="number" min="0" required /></div>
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Kategori" name="category" defaultValue="air-minum" /><label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Pengiriman</span><select name="delivery_mode" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5"><option value="keduanya">Kurir atau ambil</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select></label></div><label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Deskripsi</span><textarea name="description" rows="2" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" /></label>
+      <Panel><h3 className="text-lg font-bold text-prussian">Tambah produk</h3><form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); const formElement = e.currentTarget; setBusy(true); const form = new FormData(formElement); const image = form.get('image'); try { if (image?.size) form.set('image', await optimizeProductImage(image)); await api('/app/seller/products', { method: 'POST', body: form }); formElement.reset(); setNotice('Produk disimpan ke katalog.'); await Promise.all([refresh(), refreshCatalog?.()]); } catch (err) { setNotice(err.message); } finally { setBusy(false); } }}>
+        <Field label="Nama produk / paket" name="name" required />
+        <div className="grid grid-cols-2 gap-3"><Field label="Harga (Rp)" name="price" type="number" min="1" required /><Field label="Stok" name="stock" type="number" min="0" required /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Tipe produk</span><select name="type" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5"><option value="galon">Galon isi ulang</option><option value="bor">Pengeboran sumur</option><option value="filter">Filter air</option></select></label>
+          <Field label="Satuan" name="unit" defaultValue="per galon" required />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2"><Field label="Kategori" name="category" defaultValue="air-minum" /><Field label="Harga promo (opsional)" name="promo_price" type="number" min="1" /></div>
+        <div className="grid gap-3 sm:grid-cols-2"><Field label="Berat perkiraan (gram)" name="weight_gram" type="number" min="1" defaultValue="19000" /><label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Pengiriman</span><select name="delivery_mode" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5"><option value="keduanya">Kurir atau ambil</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select></label></div>
+        <label className="block space-y-1.5 text-sm font-medium text-slate-700"><span>Deskripsi</span><textarea name="description" rows="3" className="focus-ring w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-normal" /></label>
         <label className="block text-sm font-medium text-slate-700">Foto JPG/PNG/WebP<input name="image" type="file" accept="image/png,image/jpeg,image/webp" className="mt-1.5 block w-full text-sm" /></label><Button disabled={busy}><Box size={16} />Simpan produk</Button>
       </form></Panel>
       <Panel><h3 className="text-lg font-bold text-prussian">POS depot</h3><p className="mt-1 text-sm text-slate-500">Penjualan langsung tercatat sebagai transaksi dan mengurangi stok.</p><form className="mt-4 space-y-3" onSubmit={async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); try { await api('/app/pos', { method: 'POST', body: JSON.stringify({ ...f, quantity: Number(f.quantity) }) }); setNotice('Transaksi POS dicatat dan stok diperbarui.'); e.currentTarget.reset(); await refresh(); } catch (err) { setNotice(err.message); } }}>
@@ -628,7 +635,7 @@ export default function App() {
       </div>}
       {page === 'kualitas' && <WaterQuality depots={depots} />}
       {page === 'lapor' && <CrisisReport onNotice={setNotice} />}
-      {page === 'dashboard' && user && <Dashboard user={user} data={dashboard} refresh={refreshDashboard} setNotice={setNotice} onBrowse={() => setPage('katalog')} onOpenChat={(target) => setChatProduct({ ...target, currentUserId: user.id_user })} />}
+      {page === 'dashboard' && user && <Dashboard user={user} data={dashboard} refresh={refreshDashboard} refreshCatalog={refreshData} setNotice={setNotice} onBrowse={() => setPage('katalog')} onOpenChat={(target) => setChatProduct({ ...target, currentUserId: user.id_user })} />}
       {page === 'dashboard' && !user && <Panel className="py-14 text-center"><ShieldCheck className="mx-auto text-muted" size={34} /><h2 className="mt-3 text-xl font-bold text-prussian">Masuk untuk membuka dashboard</h2><Button className="mt-4" onClick={() => setShowAuth(true)}>Masuk atau daftar</Button></Panel>}
     </main>
     <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8"><span>© AIR PASTI · Informasi dan layanan air bersih Bangka</span><span>Informasi kualitas air memerlukan pengujian resmi dan pembaruan rutin.</span></div></footer>

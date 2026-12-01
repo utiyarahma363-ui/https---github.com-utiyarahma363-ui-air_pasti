@@ -330,16 +330,26 @@ router.get('/seller/products', verifyToken, ROLES.seller, async (req, res) => {
 router.post('/seller/products', verifyToken, ROLES.seller, productUpload.single('image'), async (req, res) => {
   try {
     const { name, description, price, type, unit, category, stock, image_url, weight_gram, promo_price, payment_methods, delivery_mode } = req.body;
-    if (!name || !Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isInteger(Number(stock)) || Number(stock) < 0) {
+    if (!String(name || '').trim() || !Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isInteger(Number(stock)) || Number(stock) < 0) {
       return res.status(400).json({ success: false, message: 'Nama, harga positif, dan stok valid wajib diisi.' });
+    }
+    if (promo_price !== undefined && promo_price !== '' && (!Number.isFinite(Number(promo_price)) || Number(promo_price) <= 0 || Number(promo_price) >= Number(price))) {
+      return res.status(400).json({ success: false, message: 'Harga promo harus lebih besar dari nol dan lebih rendah dari harga produk.' });
+    }
+    if (weight_gram !== undefined && weight_gram !== '' && (!Number.isInteger(Number(weight_gram)) || Number(weight_gram) <= 0)) {
+      return res.status(400).json({ success: false, message: 'Berat perkiraan harus berupa bilangan bulat positif.' });
     }
     const depotRows = await query('SELECT id_depot FROM depot_penjual WHERE id_user = ?', [req.user.id_user]);
     const depot = depotRows[0];
     if (!depot) return res.status(404).json({ success: false, message: 'Depot penjual tidak ditemukan.' });
+    const methodList = Array.isArray(payment_methods)
+      ? payment_methods
+      : String(payment_methods || '').split(',');
+    const allowedMethods = methodList.filter((method) => ['transfer_bank', 'qris', 'e_wallet', 'cod'].includes(method));
     const result = await transaction(async (connection) => {
       const [pkg] = await connection.query(
         'INSERT INTO paket_layanan (nama_paket, jenis, harga, satuan, keterangan) VALUES (?, ?, ?, ?, ?)',
-        [name, ['galon', 'bor', 'filter'].includes(type) ? type : 'galon', Number(price), unit || 'per galon', description || '']
+        [String(name).trim(), ['galon', 'bor', 'filter'].includes(type) ? type : 'galon', Number(price), String(unit || 'per galon').trim(), description || '']
       );
       const [product] = await connection.query(
         `INSERT INTO seller_products
@@ -347,9 +357,7 @@ router.post('/seller/products', verifyToken, ROLES.seller, productUpload.single(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [depot.id_depot, pkg.insertId, category || 'air-minum', req.file ? `/uploads/products/${req.file.filename}` : image_url || null,
           Number(weight_gram) || 19000, Number(stock), promo_price ? Number(promo_price) : null,
-          Array.isArray(payment_methods) && payment_methods.length
-            ? payment_methods.filter((method) => ['transfer_bank', 'qris', 'e_wallet', 'cod'].includes(method)).join(',')
-            : 'transfer_bank,qris,e_wallet,cod',
+          allowedMethods.length ? allowedMethods.join(',') : 'transfer_bank,qris,e_wallet,cod',
           ['kurir_depot', 'ambil_di_depot', 'keduanya'].includes(delivery_mode) ? delivery_mode : 'keduanya']
       );
       return { id_product: product.insertId, id_paket: pkg.insertId };
