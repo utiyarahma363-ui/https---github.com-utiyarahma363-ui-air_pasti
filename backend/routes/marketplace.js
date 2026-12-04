@@ -90,12 +90,31 @@ router.post('/depot/:id/quality-test', verifyToken, async (req, res) => {
     const depotId = parseInt(req.params.id);
     const { ph, tds, tanggal_uji, laboratorium } = req.body;
 
-    if (!ph || !tds || !laboratorium) {
+    if (!Number.isInteger(depotId) || depotId < 1) {
+      return res.status(400).json({ success: false, message: 'ID depot tidak valid.' });
+    }
+    if (ph === undefined || ph === '' || tds === undefined || tds === '' || !laboratorium) {
       return res.status(400).json({ success: false, message: 'pH, TDS, dan nama Laboratorium wajib diisi.' });
     }
 
     const phNum = parseFloat(ph);
     const tdsNum = parseInt(tds);
+    if (!Number.isFinite(phNum) || phNum < 0 || phNum > 14
+      || !Number.isInteger(tdsNum) || tdsNum < 0) {
+      return res.status(400).json({ success: false, message: 'Nilai pH atau TDS tidak valid.' });
+    }
+    if (!req.user || !['penjual', 'admin'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Hanya penjual depot atau admin yang dapat mencatat hasil uji.' });
+    }
+    const ownedDepots = await query(
+      req.user.role === 'admin'
+        ? 'SELECT id_depot FROM depot_penjual WHERE id_depot = ?'
+        : 'SELECT id_depot FROM depot_penjual WHERE id_depot = ? AND id_user = ?',
+      req.user.role === 'admin' ? [depotId] : [depotId, req.user.id_user]
+    );
+    if (!ownedDepots[0]) {
+      return res.status(403).json({ success: false, message: 'Anda tidak memiliki akses untuk mengubah hasil uji depot ini.' });
+    }
     // Standar Permenkes Air Bersih: pH 6.5 - 8.5, TDS < 300 ppm untuk air minum
     const hasil = (phNum >= 6.5 && phNum <= 8.5 && tdsNum <= 300) ? 'layak' : 'perlu_olah';
 

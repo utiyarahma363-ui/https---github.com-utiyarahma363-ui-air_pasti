@@ -1,0 +1,272 @@
+[
+  {
+    "key": "GALON-19L",
+    "name": "Galon Isi Ulang 19 L (Demo)",
+    "category": "galon-isi-ulang",
+    "file": "galon-19l.svg"
+  },
+  {
+    "key": "MINGGUAN-4-GALON",
+    "name": "Paket Mingguan 4 Galon (Demo)",
+    "category": "paket-langganan",
+    "file": "mingguan-4-galon.svg"
+  },
+  {
+    "key": "BULANAN-16-GALON",
+    "name": "Paket Bulanan 16 Galon (Demo)",
+    "category": "paket-langganan",
+    "file": "bulanan-16-galon.svg"
+  },
+  {
+    "key": "AMDK-600ML",
+    "name": "Air Mineral 600 ml - 24 Botol (Demo)",
+    "category": "air-kemasan",
+    "file": "amdk-600ml.svg"
+  },
+  {
+    "key": "SUMUR-BOR",
+    "name": "Survei dan Pengeboran Sumur (Demo)",
+    "category": "sumur-bor",
+    "file": "sumur-bor.svg"
+  },
+  {
+    "key": "FILTER-AIR",
+    "name": "Instalasi Filter Air Rumah (Demo)",
+    "category": "filter-air",
+    "file": "filter-air.svg"
+  },
+  {
+    "key": "GALON-MINERAL",
+    "name": "Galon Mineral 19 L (Demo)",
+    "category": "galon-isi-ulang",
+    "file": "galon-mineral.svg"
+  },
+  {
+    "key": "GALON-REGULER",
+    "name": "Galon Isi Ulang Reguler (Demo)",
+    "category": "galon-isi-ulang",
+    "file": "galon-reguler.svg"
+  },
+  {
+    "key": "GALON-ANTAR",
+    "name": "Galon Isi Ulang dengan Antar (Demo)",
+    "category": "galon-isi-ulang",
+    "file": "galon-antar.svg"
+  },
+  {
+    "key": "GALON-PREMIUM",
+    "name": "Galon Premium Proses UV (Demo)",
+    "category": "galon-isi-ulang",
+    "file": "galon-premium.svg"
+  },
+  {
+    "key": "AMDK-GELAS",
+    "name": "Air Minum Kemasan Gelas 240 ml (Demo)",
+    "category": "air-kemasan",
+    "file": "amdk-gelas.svg"
+  },
+  {
+    "key": "AMDK-330",
+    "name": "Air Botol 330 ml - 24 Botol (Demo)",
+    "category": "air-kemasan",
+    "file": "amdk-330.svg"
+  },
+  {
+    "key": "AMDK-1500",
+    "name": "Air Botol 1.500 ml - 12 Botol (Demo)",
+    "category": "air-kemasan",
+    "file": "amdk-1500.svg"
+  },
+  {
+    "key": "AMDK-PAKET",
+    "name": "Paket Campuran Kemasan Air (Demo)",
+    "category": "air-kemasan",
+    "file": "amdk-paket.svg"
+  },
+  {
+    "key": "MINERAL-500",
+    "name": "Air Mineral Botol 500 ml - 24 pcs (Demo)",
+    "category": "air-mineral",
+    "file": "mineral-500.svg"
+  },
+  {
+    "key": "MINERAL-330",
+    "name": "Air Mineral Botol 330 ml - 24 pcs (Demo)",
+    "category": "air-mineral",
+    "file": "mineral-330.svg"
+  },
+  {
+    "key": "MINERAL-750",
+    "name": "Air Mineral Botol 750 ml - 12 pcs (Demo)",
+    "category": "air-mineral",
+    "file": "mineral-750.svg"
+  },
+  {
+    "key": "MINERAL-GELAS",
+    "name": "Air Mineral Gelas 220 ml - 48 pcs (Demo)",
+    "category": "air-mineral",
+    "file": "mineral-gelas.svg"
+  },
+  {
+    "key": "MINERAL-GALON",
+    "name": "Air Mineral Galon 19 L (Demo)",
+    "category": "air-mineral",
+    "file": "mineral-galon.svg"
+  },
+  {
+    "key": "REFILL-15",
+    "name": "Isi Ulang 15 Liter (Demo)",
+    "category": "air-isi-ulang",
+    "file": "refill-15.svg"
+  },
+  {
+    "key": "REFILL-19",
+    "name": "Isi Ulang 19 Liter (Demo)",
+    "category": "air-isi-ulang",
+    "file": "refill-19.svg"
+  },
+  {
+    "key": "REFILL-BOTOL",
+    "name": "Isi Ulang Botol 1 Liter (Demo)",
+    "category": "air-isi-ulang",
+    "file": "refill-botol.svg"
+  },
+  {
+    "key": "REFILL-ANTAR",
+    "name": "Isi Ulang Antar Rumah (Demo)",
+    "category": "air-isi-ulang",
+    "file": "refill-antar.svg"
+  },
+  {
+    "key": "REFILL-BULK",
+    "name": "Isi Ulang Kebutuhan Kantor (Demo)",
+    "category": "air-isi-ulang",
+    "file": "refill-bulk.svg"
+  },
+  {
+    "key": "GALON-KOSONG-PC",
+    "name": "Galon Kosong Polos 19 L (Demo)",
+    "category": "galon-kosong",
+    "file": "galon-kosong-pc.svg"
+  },
+  {
+    "key": "GALON-KOSONG-BIRU",
+    "name": "Galon Kosong Biru 19 L (Demo)",
+    "category": "galon-kosong",
+    "file": "galon-kosong-biru.svg"
+  },
+  {
+    "key": "GALON-KOSONG-BEKA",
+    "name": "Galon Kosong Bekas Layak (Demo)",
+    "category": "galon-kosong",
+    "file": "galon-kosong-beka.svg"
+  },
+  {
+    "key": "GALON-KOSONG-MINI",
+    "name": "Galon Kosong Mini 5 L (Demo)",
+    "category": "galon-kosong",
+    "file": "galon-kosong-mini.svg"
+  },
+  {
+    "key": "GALON-KOSONG-PC2",
+    "name": "Galon Kosong Cetakan Baru 19 L (Demo)",
+    "category": "galon-kosong",
+    "file": "galon-kosong-pc2.svg"
+  },
+  {
+    "key": "TUTUP-GALON",
+    "name": "Tutup Galon Anti Bocor (Demo)",
+    "category": "perlengkapan-depot",
+    "file": "tutup-galon.svg"
+  },
+  {
+    "key": "SEGEL-GALON",
+    "name": "Segel Galon Sekali Pakai (Demo)",
+    "category": "perlengkapan-depot",
+    "file": "segel-galon.svg"
+  },
+  {
+    "key": "KERAN-GALON",
+    "name": "Keran Galon Aliran Cepat (Demo)",
+    "category": "perlengkapan-depot",
+    "file": "keran-galon.svg"
+  },
+  {
+    "key": "BERSIH-GALON",
+    "name": "Perlengkapan Sikat dan Tisu Galon (Demo)",
+    "category": "perlengkapan-depot",
+    "file": "bersih-galon.svg"
+  },
+  {
+    "key": "DISPENSER-PORTABLE",
+    "name": "Pompa Galon Listrik Portable (Demo)",
+    "category": "perlengkapan-depot",
+    "file": "dispenser-portable.svg"
+  },
+  {
+    "key": "LANGGANAN-2MINGGU",
+    "name": "Paket Langganan 2 Minggu (Demo)",
+    "category": "paket-langganan",
+    "file": "langganan-2minggu.svg"
+  },
+  {
+    "key": "LANGGANAN-TRIWULAN",
+    "name": "Paket Langganan 3 Bulan (Demo)",
+    "category": "paket-langganan",
+    "file": "langganan-triwulan.svg"
+  },
+  {
+    "key": "LANGGANAN-KANTOR",
+    "name": "Paket Langganan Kantor Mingguan (Demo)",
+    "category": "paket-langganan",
+    "file": "langganan-kantor.svg"
+  },
+  {
+    "key": "SURVEI-BOR",
+    "name": "Survei Awal Pengeboran (Demo)",
+    "category": "sumur-bor",
+    "file": "survei-bor.svg"
+  },
+  {
+    "key": "BOR-DANGKAL",
+    "name": "Pengeboran Sumur Dangkal (Demo)",
+    "category": "sumur-bor",
+    "file": "bor-dangkal.svg"
+  },
+  {
+    "key": "BOR-MENENGAH",
+    "name": "Pengeboran Sumur Menengah (Demo)",
+    "category": "sumur-bor",
+    "file": "bor-menengah.svg"
+  },
+  {
+    "key": "BOR-UJI",
+    "name": "Pengeboran + Uji Kualitas Dasar (Demo)",
+    "category": "sumur-bor",
+    "file": "bor-uji.svg"
+  },
+  {
+    "key": "FILTER-SEDIMEN",
+    "name": "Filter Sedimen Rumah (Demo)",
+    "category": "filter-air",
+    "file": "filter-sedimen.svg"
+  },
+  {
+    "key": "FILTER-KARBON",
+    "name": "Filter Karbon Aktif (Demo)",
+    "category": "filter-air",
+    "file": "filter-karbon.svg"
+  },
+  {
+    "key": "FILTER-PK",
+    "name": "Filter Multi Tahap Keluarga (Demo)",
+    "category": "filter-air",
+    "file": "filter-pk.svg"
+  },
+  {
+    "key": "PERAWATAN-FILTER",
+    "name": "Perawatan dan Penggantian Filter (Demo)",
+    "category": "filter-air",
+    "file": "perawatan-filter.svg"
+  }
+]

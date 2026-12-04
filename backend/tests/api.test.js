@@ -1,4 +1,6 @@
 const http = require('http');
+const fs = require('fs');
+const path = require('path');
 const bcrypt = require('bcryptjs');
 const app = require('../server');
 const { initDatabase, closeDatabase, query } = require('../config/db');
@@ -36,6 +38,41 @@ async function runTests() {
       });
     };
 
+    const uploadFile = (route, token, filename, contentType, fileBuffer) => {
+      const boundary = `----AIRPASTI${Date.now()}${Math.random().toString(16).slice(2)}`;
+      const body = Buffer.concat([
+        Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="bukti_transfer"; filename="${filename}"\r\nContent-Type: ${contentType}\r\n\r\n`),
+        fileBuffer,
+        Buffer.from(`\r\n--${boundary}--\r\n`)
+      ]);
+      return new Promise((resolve, reject) => {
+        const req = http.request({
+          hostname: '127.0.0.1',
+          port: 3001,
+          path: route,
+          method: 'POST',
+          headers: {
+            'Content-Type': `multipart/form-data; boundary=${boundary}`,
+            'Content-Length': body.length,
+            Authorization: `Bearer ${token}`
+          }
+        }, (res) => {
+          let data = '';
+          res.on('data', chunk => data += chunk);
+          res.on('end', () => {
+            try {
+              resolve({ status: res.statusCode, data: JSON.parse(data) });
+            } catch (error) {
+              resolve({ status: res.statusCode, text: data });
+            }
+          });
+        });
+        req.on('error', reject);
+        req.write(body);
+        req.end();
+      });
+    };
+
     const solveCaptcha = async () => {
       const res = await request('/api/auth/captcha');
       const q = res.data.question.replace(' = ?', '');
@@ -49,7 +86,7 @@ async function runTests() {
 
     let passedTests = 0;
     let totalTests = 0;
-    const cleanup = { userId: null, sellerUserId: null, reportId: null, packageId: null, orderId: null };
+    const cleanup = { userId: null, sellerUserId: null, courierUserId: null, reportId: null, packageId: null, orderId: null, paymentProofPath: null };
 
     const assert = (name, condition, extraInfo = '') => {
       totalTests++;
@@ -70,6 +107,60 @@ async function runTests() {
       // 2.1 Get Captcha
       const captchaRes = await request('/api/auth/captcha');
       assert('GET /api/auth/captcha', captchaRes.status === 200 && !!captchaRes.data.captchaId);
+
+      const savedCaptchaConfig = {
+        siteKey: process.env.TURNSTILE_SITE_KEY,
+        secretKey: process.env.TURNSTILE_SECRET_KEY,
+        hostnames: process.env.TURNSTILE_EXPECTED_HOSTNAMES
+      };
+      const originalFetch = global.fetch;
+      try {
+        process.env.TURNSTILE_SITE_KEY = 'test-site-key';
+        process.env.TURNSTILE_SECRET_KEY = 'test-secret-key';
+        process.env.TURNSTILE_EXPECTED_HOSTNAMES = 'localhost,127.0.0.1';
+        global.fetch = async (url, options) => {
+          const verificationRequest = new URLSearchParams(options.body);
+          assert('Turnstile verification is sent to Cloudflare with the secret server-side', url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+            && verificationRequest.get('secret') === 'test-secret-key');
+          return {
+            ok: true,
+            json: async () => ({ success: verificationRequest.get('response') === 'valid-token', hostname: 'localhost' })
+          };
+        };
+        const turnstileConfig = await request('/api/auth/captcha');
+        assert('Configured CAPTCHA returns public site key only', turnstileConfig.status === 200
+          && turnstileConfig.data.provider === 'turnstile'
+          && turnstileConfig.data.siteKey === 'test-site-key'
+          && !Object.hasOwn(turnstileConfig.data, 'secretKey'));
+        const rejectedToken = await request('/api/auth/login', 'POST', {
+          identifier: 'admin@airpasti.id',
+          password: 'Admin123!',
+          turnstileToken: 'invalid-token'
+        });
+        assert('Turnstile rejects a token refused by verification service', rejectedToken.status === 400);
+        const acceptedToken = await request('/api/auth/login', 'POST', {
+          identifier: 'admin@airpasti.id',
+          password: 'Admin123!',
+          turnstileToken: 'valid-token'
+        });
+        assert('Turnstile accepts a server-verified token', acceptedToken.status === 200 && !!acceptedToken.data.token);
+
+        global.fetch = async () => { throw new Error('test network failure'); };
+        const unavailableCaptcha = await request('/api/auth/login', 'POST', {
+          identifier: 'admin@airpasti.id',
+          password: 'Admin123!',
+          turnstileToken: 'network-failure-token'
+        });
+        assert('Turnstile network failure fails closed with a service error', unavailableCaptcha.status === 503);
+      } finally {
+        global.fetch = originalFetch;
+        if (savedCaptchaConfig.siteKey === undefined) delete process.env.TURNSTILE_SITE_KEY;
+        else process.env.TURNSTILE_SITE_KEY = savedCaptchaConfig.siteKey;
+        if (savedCaptchaConfig.secretKey === undefined) delete process.env.TURNSTILE_SECRET_KEY;
+        else process.env.TURNSTILE_SECRET_KEY = savedCaptchaConfig.secretKey;
+        if (savedCaptchaConfig.hostnames === undefined) delete process.env.TURNSTILE_EXPECTED_HOSTNAMES;
+        else process.env.TURNSTILE_EXPECTED_HOSTNAMES = savedCaptchaConfig.hostnames;
+      }
 
       // 2.2 Validasi Captcha Salah
       const wrongCapRes = await request('/api/auth/login', 'POST', {
@@ -119,6 +210,32 @@ async function runTests() {
       const pembeliToken = pembeliLoginRes.data?.token;
 
       // 2.6 Registrasi Pengguna Baru dengan Captcha Valid
+      const countBeforeRegistration = await request('/api/admin/overview', 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      const missingConfirmationCaptcha = await solveCaptcha();
+      const missingConfirmation = await request('/api/auth/register', 'POST', {
+        full_name: 'Tanpa Konfirmasi',
+        phone_number: `0895${Math.floor(Math.random() * 89999999 + 10000000)}`,
+        email: `no-confirm-${Date.now()}@test.id`,
+        password: 'UserBaru123!',
+        role: 'pembeli',
+        ...missingConfirmationCaptcha
+      });
+      assert('Registrasi menolak konfirmasi password yang kosong', missingConfirmation.status === 400);
+
+      const mismatchConfirmationCaptcha = await solveCaptcha();
+      const mismatchConfirmation = await request('/api/auth/register', 'POST', {
+        full_name: 'Konfirmasi Berbeda',
+        phone_number: `0894${Math.floor(Math.random() * 89999999 + 10000000)}`,
+        email: `mismatch-${Date.now()}@test.id`,
+        password: 'UserBaru123!',
+        password_confirmation: 'PasswordBerbeda123!',
+        role: 'pembeli',
+        ...mismatchConfirmationCaptcha
+      });
+      assert('Registrasi menolak konfirmasi password yang berbeda', mismatchConfirmation.status === 400);
+
       const capReg = await solveCaptcha();
       const testEmail = `user_${Date.now()}@test.id`;
       const testPhone = `0899${Math.floor(Math.random() * 89999999 + 10000000)}`;
@@ -127,6 +244,7 @@ async function runTests() {
         phone_number: ` ${testPhone} `,
         email: testEmail.toUpperCase(),
         password: 'UserBaru123!',
+        password_confirmation: 'UserBaru123!',
         role: 'pembeli',
         ...capReg
       });
@@ -149,12 +267,31 @@ async function runTests() {
           && await bcrypt.compare('UserBaru123!', registeredAccount[0].password_hash)
       );
 
+      const updatedOverview = await request('/api/admin/overview', 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      assert(
+        'Statistik admin bertambah setelah registrasi baru',
+        updatedOverview.status === 200
+          && Number(updatedOverview.data.summary.users) === Number(countBeforeRegistration.data.summary.users) + 1
+      );
+
+      const adminUserList = await request(`/api/admin/users?search=${encodeURIComponent(testEmail)}`, 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      assert(
+        'Pengguna baru tampil di manajemen pengguna tanpa password hash',
+        adminUserList.status === 200
+          && adminUserList.data.data?.some((user) => user.id_user === cleanup.userId && !Object.hasOwn(user, 'password_hash'))
+      );
+
       const capDuplicateRegister = await solveCaptcha();
       const duplicateRegRes = await request('/api/auth/register', 'POST', {
         full_name: 'Akun Duplikat',
         phone_number: `0897${Math.floor(Math.random() * 89999999 + 10000000)}`,
         email: testEmail.toUpperCase(),
         password: 'UserBaru123!',
+        password_confirmation: 'UserBaru123!',
         role: 'pembeli',
         ...capDuplicateRegister
       });
@@ -166,6 +303,20 @@ async function runTests() {
       assert(
         'Token registrasi langsung dapat mengakses profil',
         registeredProfile.status === 200 && registeredProfile.data.user?.id_user === cleanup.userId
+      );
+
+      await query('UPDATE users SET is_active=0 WHERE id_user=?', [cleanup.userId]);
+      let inactiveTokenProfile;
+      try {
+        inactiveTokenProfile = await request('/api/auth/me', 'GET', null, {
+          'Authorization': `Bearer ${regRes.data.token}`
+        });
+      } finally {
+        await query('UPDATE users SET is_active=1 WHERE id_user=?', [cleanup.userId]);
+      }
+      assert(
+        'Token sesi ditolak setelah akun dinonaktifkan',
+        inactiveTokenProfile.status === 401
       );
 
       const capRegisteredEmail = await solveCaptcha();
@@ -198,6 +349,7 @@ async function runTests() {
         phone_number: sellerPhone,
         email: sellerEmail,
         password: 'MitraBaru123!',
+        password_confirmation: 'MitraBaru123!',
         role: 'penjual',
         depot_name: 'Depot Tester Otomatis',
         address: 'Alamat demo Sungailiat',
@@ -229,17 +381,97 @@ async function runTests() {
         sellerLoginAfterRegister.status === 200 && sellerLoginAfterRegister.data.user?.id_user === cleanup.sellerUserId
       );
 
+      const courierEmail = `kurir_${Date.now()}@test.id`;
+      const courierPhone = `0896${Math.floor(Math.random() * 89999999 + 10000000)}`;
+      const capCourierRegister = await solveCaptcha();
+      const courierRegRes = await request('/api/auth/register', 'POST', {
+        full_name: 'Mitra Kurir Otomatis',
+        phone_number: courierPhone,
+        email: courierEmail,
+        password: 'KurirBaru123!',
+        password_confirmation: 'KurirBaru123!',
+        role: 'kurir',
+        courier_address: 'Alamat tester Sungailiat',
+        vehicle_type: 'motor',
+        work_type: 'fleksibel',
+        ...capCourierRegister
+      });
+      cleanup.courierUserId = courierRegRes.data?.user?.id_user;
+      const registeredCourier = cleanup.courierUserId
+        ? await query(
+          `SELECT u.is_active, cp.status_verifikasi
+           FROM users u JOIN courier_profiles cp ON cp.id_user = u.id_user
+           WHERE u.id_user = ?`,
+          [cleanup.courierUserId]
+        )
+        : [];
+      assert(
+        'Pendaftaran kurir menyimpan akun aktif dan profil pending ke MySQL',
+        courierRegRes.status === 201
+          && !!courierRegRes.data.token
+          && registeredCourier.length === 1
+          && Number(registeredCourier[0].is_active) === 1
+          && registeredCourier[0].status_verifikasi === 'pending'
+      );
+
+      const capCourierLogin = await solveCaptcha();
+      const courierLoginAfterRegister = await request('/api/auth/login', 'POST', {
+        identifier: courierEmail,
+        password: 'KurirBaru123!',
+        ...capCourierLogin
+      });
+      assert(
+        'Akun kurir baru langsung dapat login',
+        courierLoginAfterRegister.status === 200 && courierLoginAfterRegister.data.user?.id_user === cleanup.courierUserId
+      );
+
       // 2.7 Proteksi RBAC: Pembeli DILARANG akses endpoint admin (403 Forbidden)
       const rbacDenied = await request('/api/admin/analytics', 'GET', null, {
         'Authorization': `Bearer ${pembeliToken}`
       });
       assert('Proteksi RBAC (Pembeli Akses Admin -> 403 Forbidden)', rbacDenied.status === 403);
 
+      const noTokenAdmin = await request('/api/admin/overview');
+      assert('Proteksi admin tanpa token -> 401 Unauthorized', noTokenAdmin.status === 401);
+
+      const sellerAdminAccess = await request('/api/admin/overview', 'GET', null, {
+        'Authorization': `Bearer ${sellerLoginAfterRegister.data.token}`
+      });
+      assert('Proteksi RBAC (Penjual Akses Admin -> 403 Forbidden)', sellerAdminAccess.status === 403);
+
+      const courierAdminAccess = await request('/api/admin/overview', 'GET', null, {
+        'Authorization': `Bearer ${courierLoginAfterRegister.data.token}`
+      });
+      assert('Proteksi RBAC (Kurir Akses Admin -> 403 Forbidden)', courierAdminAccess.status === 403);
+
+      const productAdminAccess = await request('/api/app/admin/products', 'GET', null, {
+        'Authorization': `Bearer ${pembeliToken}`
+      });
+      assert('Proteksi RBAC pada API manajemen produk -> 403 Forbidden', productAdminAccess.status === 403);
+
       // 2.8 Proteksi RBAC: Admin DIIZINKAN akses endpoint admin (200 OK)
       const rbacAllowed = await request('/api/admin/analytics', 'GET', null, {
         'Authorization': `Bearer ${adminToken}`
       });
       assert('Proteksi RBAC (Admin Akses Admin -> 200 OK)', rbacAllowed.status === 200);
+
+      const adminMenuPaths = [
+        '/api/admin/depots',
+        '/api/admin/courier-jobs',
+        '/api/admin/map-data',
+        '/api/admin/quality',
+        '/api/admin/crisis-reports',
+        '/api/admin/notifications',
+        '/api/admin/settings',
+        '/api/admin/activity'
+      ];
+      const adminMenuResults = await Promise.all(adminMenuPaths.map((path) => request(path, 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      })));
+      assert(
+        'API menu admin terhubung dan mengambil data database',
+        adminMenuResults.every((result) => result.status === 200 && result.data.success === true)
+      );
 
       console.log('\n--- 3. MODUL GEOSPASIAL BANGKA & GIS ---');
       // 3.1 Titik Prioritas Krisis Air
@@ -329,11 +561,61 @@ async function runTests() {
       cleanup.orderId = newOrderRes.data?.order?.id_transaksi;
       assert('POST /api/orders (Buat Pesanan Baru)', newOrderRes.status === 201 && newOrderRes.data.order?.status_bayar === 'menunggu_bukti');
 
+      const invalidProof = await uploadFile(
+        `/api/orders/${cleanup.orderId}/upload-payment`,
+        pembeliToken,
+        'bukti.png',
+        'image/png',
+        Buffer.from('not-an-image')
+      );
+      assert('Upload bukti menolak berkas dengan isi bukan gambar', invalidProof.status === 400);
+
+      const validProof = await uploadFile(
+        `/api/orders/${cleanup.orderId}/upload-payment`,
+        pembeliToken,
+        'bukti.png',
+        'image/png',
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      );
+      cleanup.paymentProofPath = validProof.data?.bukti_url
+        ? path.join(__dirname, '..', '..', validProof.data.bukti_url.replace(/^\//, ''))
+        : null;
+      const proofOrder = await query('SELECT status_bayar, bukti_transfer FROM transaksi WHERE id_transaksi = ?', [cleanup.orderId]);
+      assert('Bukti valid disimpan dan menunggu verifikasi, bukan langsung lunas', validProof.status === 200
+        && proofOrder[0]?.status_bayar === 'menunggu_verifikasi'
+        && proofOrder[0]?.bukti_transfer === validProof.data?.bukti_url);
+      const duplicateProof = await uploadFile(
+        `/api/orders/${cleanup.orderId}/upload-payment`,
+        pembeliToken,
+        'bukti.png',
+        'image/png',
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      );
+      assert('Bukti tidak dapat diunggah ulang saat menunggu verifikasi', duplicateProof.status === 409);
+
       // 6.2 Riwayat Pembelian Pembeli
       const myOrdersRes = await request('/api/orders/my-orders', 'GET', null, {
         'Authorization': `Bearer ${pembeliToken}`
       });
       assert('GET /api/orders/my-orders', myOrdersRes.status === 200 && myOrdersRes.data.count > 0);
+      const filteredOrders = await request(
+        `/api/orders/my-orders?search=${encodeURIComponent(newOrderRes.data.order.kode_transaksi)}&payment_status=menunggu_verifikasi`,
+        'GET',
+        null,
+        { 'Authorization': `Bearer ${pembeliToken}` }
+      );
+      assert('Riwayat mendukung pencarian nomor pesanan dan status pembayaran', filteredOrders.status === 200
+        && filteredOrders.data.count === 1
+        && filteredOrders.data.data[0]?.id_transaksi === cleanup.orderId);
+      const otherBuyerOrders = await request('/api/orders/my-orders', 'GET', null, {
+        'Authorization': `Bearer ${regRes.data.token}`
+      });
+      assert('Pembeli hanya dapat melihat riwayat transaksinya sendiri', otherBuyerOrders.status === 200
+        && otherBuyerOrders.data.count === 0);
+      const invalidHistoryFilter = await request('/api/orders/my-orders?payment_status=unknown', 'GET', null, {
+        'Authorization': `Bearer ${pembeliToken}`
+      });
+      assert('Riwayat menolak filter status yang tidak valid', invalidHistoryFilter.status === 400);
 
       // 6.3 Pelacakan Titik Lokasi Pengantaran Kurir (Live Courier Tracking Shopee-Style)
       const orderId = newOrderRes.data?.order?.id_transaksi || 1;
@@ -349,6 +631,23 @@ async function runTests() {
         'Authorization': `Bearer ${adminToken}`
       });
       assert('GET /api/admin/analytics', analyticsRes.status === 200 && typeof analyticsRes.data.analytics?.total_sales === 'number');
+      const actualOrderCount = await query("SELECT COUNT(*) AS total FROM transaksi WHERE kode_transaksi NOT LIKE 'DEMO-%'");
+      const overviewWithoutDemo = await request('/api/admin/overview', 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      assert('Statistik admin mengecualikan transaksi seed DEMO', overviewWithoutDemo.status === 200
+        && Number(overviewWithoutDemo.data.summary.transactions) === Number(actualOrderCount[0].total)
+        && (overviewWithoutDemo.data.latest_orders || []).every((order) => !String(order.kode_transaksi).startsWith('DEMO-')));
+      const analyticsPeriod = await request(`/api/admin/analytics?from=${new Date().toISOString().slice(0, 10)}&to=${new Date().toISOString().slice(0, 10)}`, 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      assert('Analitik admin menerima filter tanggal dan status pesanan', analyticsPeriod.status === 200
+        && analyticsPeriod.data.analytics.period.from === analyticsPeriod.data.analytics.period.to
+        && Array.isArray(analyticsPeriod.data.analytics.order_status_counts));
+      const invalidAnalyticsPeriod = await request('/api/admin/analytics?from=not-a-date', 'GET', null, {
+        'Authorization': `Bearer ${adminToken}`
+      });
+      assert('Analitik admin menolak filter tanggal tidak valid', invalidAnalyticsPeriod.status === 400);
 
       // 7.2 Daftar Depot Pending
       const pendingDepotsRes = await request('/api/admin/pending-depots', 'GET', null, {
@@ -372,9 +671,13 @@ async function runTests() {
     } finally {
       try {
         if (cleanup.orderId) await query('DELETE FROM transaksi WHERE id_transaksi = ?', [cleanup.orderId]);
+        if (cleanup.paymentProofPath && fs.existsSync(cleanup.paymentProofPath)) {
+          await fs.promises.unlink(cleanup.paymentProofPath);
+        }
         if (cleanup.packageId) await query('DELETE FROM paket_layanan WHERE id_paket = ?', [cleanup.packageId]);
         if (cleanup.reportId) await query('DELETE FROM laporan_krisis_warga WHERE id_laporan = ?', [cleanup.reportId]);
         if (cleanup.sellerUserId) await query('DELETE FROM users WHERE id_user = ?', [cleanup.sellerUserId]);
+        if (cleanup.courierUserId) await query('DELETE FROM users WHERE id_user = ?', [cleanup.courierUserId]);
         if (cleanup.userId) await query('DELETE FROM users WHERE id_user = ?', [cleanup.userId]);
       } catch (cleanupError) {
         console.error('❌ Failed to clean API test fixtures:', cleanupError);

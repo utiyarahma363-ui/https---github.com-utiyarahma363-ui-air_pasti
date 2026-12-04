@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Galon Kosong Cetakan Baru 19 L (Demo) - ikon 3D animasi AIR PASTI">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff5e9"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#ffdbad" stop-opacity=".8"/><stop offset="1" stop-color="#e99b46" stop-opacity=".72"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ce5f1"/><stop offset=".55" stop-color="#e99b46"/><stop offset="1" stop-color="#a65e2d"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#fff"/><stop offset=".48" stop-color="#c5e0e9"/><stop offset="1" stop-color="#7399aa"/></linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffdbad"/><stop offset="1" stop-color="#e99b46"/></linearGradient>
+    <filter id="shadow" x="-35%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="15" stdDeviation="13" flood-color="#a65e2d" flood-opacity=".22"/></filter>
+    <clipPath id="jugClip"><path d="M34 22h28v12c0 5 19 7 28 20 9 12 11 25 11 43v49c0 13-9 22-22 22H17c-13 0-22-9-22-22V97c0-18 2-31 11-43 9-13 28-15 28-20z"/></clipPath>
+  </defs>
+  <style>
+    @keyframes float { 0%,100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1deg) } }
+    @keyframes glint { 0%,100% { opacity: .35 } 50% { opacity: .9 } }
+    .float { transform-box: fill-box; transform-origin: center; animation: float 4.2s ease-in-out infinite }
+    .glint { animation: glint 3s ease-in-out infinite }
+    @media (prefers-reduced-motion: reduce) { .float, .glint { animation: none } }
+  </style>
+  <rect width="512" height="512" rx="44" fill="url(#background)"/>
+  <circle cx="407" cy="116" r="38" fill="#ffdbad" opacity=".28"/>
+  <circle cx="91" cy="349" r="24" fill="#59c7c3" opacity=".18"/>
+  <ellipse cx="256" cy="428" rx="150" ry="25" fill="#a65e2d" opacity=".12"/>
+  <g filter="url(#shadow)"><g class="float"><g transform="translate(150 100) scale(1.65)">
+    <path d="M34 22h28v12c0 5 19 7 28 20 9 12 11 25 11 43v49c0 13-9 22-22 22H17c-13 0-22-9-22-22V97c0-18 2-31 11-43 9-13 28-15 28-20z" fill="url(#glass)" stroke="#a65e2d" stroke-width="3"/>
+    
+    <path d="M34 22h28v12c0 5 19 7 28 20 9 12 11 25 11 43v49c0 13-9 22-22 22H17c-13 0-22-9-22-22V97c0-18 2-31 11-43 9-13 28-15 28-20z" fill="none" stroke="#fff" stroke-opacity=".62" stroke-width="3"/>
+    <path d="M70 56c18 3 26 15 26 33v24c0 5-4 9-9 9s-9-4-9-9V90c0-7-3-10-8-12" fill="none" stroke="#ffdbad" stroke-width="8" stroke-linecap="round"/>
+    <path d="M35 10h26v17H35z" rx="4" fill="#59c7c3" stroke="#a65e2d" stroke-width="2"/>
+    <path d="M20 70c-4 11-5 24-5 38v23" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>
+  </g></g></g>
+  <path class="glint" d="M94 118c22-26 48-40 78-42" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M398 354c12 13 16 24 9 32-9 9-22 4-28-4-7-11 3-20 19-28z" fill="#fff" opacity=".55"/>
+</svg>

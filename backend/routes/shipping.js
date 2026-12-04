@@ -1,77 +1,56 @@
 const express = require('express');
 const router = express.Router();
 const { calculateHaversineDistance } = require('./geospatial');
-const { memoryStore, query, isConnected } = require('../config/db');
+const { query } = require('../config/db');
 
 // HITUNG BIAYA ONGKIR & ESTIMASI KURIR OTOMATIS (PLUS TUKAR GALON / BELI BARU)
 router.post('/calculate', async (req, res) => {
   try {
     const { id_depot, user_lat, user_lng, id_paket, jumlah_galon, tipe_galon } = req.body;
-
-    if (!id_depot || !user_lat || !user_lng) {
-      return res.status(400).json({ success: false, message: 'ID Depot dan koordinat pengantaran wajib diisi.' });
+    const depotId = Number(id_depot);
+    const packageId = Number(id_paket);
+    const latitude = Number(user_lat);
+    const longitude = Number(user_lng);
+    const quantity = jumlah_galon === undefined ? 1 : Number(jumlah_galon);
+    if (!Number.isInteger(depotId) || depotId <= 0 || !Number.isInteger(packageId) || packageId <= 0
+      || !Number.isFinite(latitude) || latitude < -90 || latitude > 90
+      || !Number.isFinite(longitude) || longitude < -180 || longitude > 180
+      || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      return res.status(400).json({ success: false, message: 'Depot, produk, jumlah, dan koordinat pengantaran wajib valid.' });
     }
 
-    let depot = null;
-    let paket = null;
+    const [depotRows, packageRows, shippingRows] = await Promise.all([
+      query('SELECT * FROM depot_penjual WHERE id_depot = ? AND status_verifikasi = \'verified\'', [depotId]),
+      query('SELECT * FROM paket_layanan WHERE id_paket = ?', [packageId]),
+      query('SELECT * FROM shipping_services WHERE is_active = 1 ORDER BY id_shipping LIMIT 1')
+    ]);
+    const depot = depotRows[0];
+    const paket = packageRows[0];
+    const shipping = shippingRows[0];
+    if (!depot || !paket) return res.status(404).json({ success: false, message: 'Depot terverifikasi atau produk tidak ditemukan.' });
+    if (!shipping) return res.status(503).json({ success: false, message: 'Tarif kurir depot belum dikonfigurasi.' });
 
-    if (isConnected) {
-      const depotRows = await query('SELECT * FROM depot_penjual WHERE id_depot = ?', [id_depot]);
-      if (depotRows && depotRows.length > 0) depot = depotRows[0];
-
-      if (id_paket) {
-        const paketRows = await query('SELECT * FROM paket_layanan WHERE id_paket = ?', [id_paket]);
-        if (paketRows && paketRows.length > 0) paket = paketRows[0];
-      }
-    } else {
-      depot = memoryStore.depot_penjual.find(d => d.id_depot === parseInt(id_depot));
-      if (id_paket) {
-        paket = memoryStore.paket_layanan.find(p => p.id_paket === parseInt(id_paket));
-      }
-    }
-
-    if (!depot) {
-      return res.status(404).json({ success: false, message: 'Depot tidak ditemukan.' });
-    }
-
-    // Hitung jarak Haversine (KM)
     const distanceKm = calculateHaversineDistance(
-      parseFloat(depot.latitude),
-      parseFloat(depot.longitude),
-      parseFloat(user_lat),
-      parseFloat(user_lng)
+      Number(depot.latitude),
+      Number(depot.longitude),
+      latitude,
+      longitude
     );
 
     const maxRadius = depot.radius_maksimal_km || 10.0;
     const diLuarJangkauan = distanceKm > maxRadius;
-
-    // Rumus Ongkir Kurir Depot Bangka:
-    // Flat Rp 5.000 untuk 0 - 2 KM awal
-    // Di atas 2 KM, ditambah Rp 2.000 per kilometer berikutnya
-    let ongkirDasar = 5000;
-    if (distanceKm > 2) {
-      ongkirDasar += Math.ceil(distanceKm - 2) * 2000;
-    }
-
-    // Biaya beban tambahan volume galon: jika > 3 galon, + Rp 1.000 per galon ekstra
-    const qty = parseInt(jumlah_galon) || 1;
-    let biayaBebanGalon = 0;
-    if (qty > 3) {
-      biayaBebanGalon = (qty - 3) * 1000;
-    }
-
-    const totalOngkir = ongkirDasar + biayaBebanGalon;
-
-    // Hitung Subtotal Produk
-    const hargaSatuan = paket ? parseFloat(paket.harga) : 8000;
+    const totalOngkir = Number(shipping.base_fee) + (distanceKm > Number(shipping.included_km)
+      ? Math.ceil(distanceKm - Number(shipping.included_km)) * Number(shipping.extra_fee_per_km) : 0);
+    const qty = quantity;
+    const hargaSatuan = Number(paket.harga);
     const subtotal = hargaSatuan * qty;
-
-    // Tambahan Biaya Galon Baru jika bukan tukar galon kosong (+Rp 45.000 / galon)
     const isBeliGalonBaru = tipe_galon === 'beli_galon_baru';
-    const biayaGalonBaru = isBeliGalonBaru ? 45000 * qty : 0;
+    if (isBeliGalonBaru && (!Number.isFinite(Number(paket.harga_galon_baru)) || Number(paket.harga_galon_baru) <= 0)) {
+      return res.status(503).json({ success: false, message: 'Biaya galon baru belum dikonfigurasi untuk produk ini.' });
+    }
+    const biayaGalonBaru = isBeliGalonBaru ? Number(paket.harga_galon_baru) * qty : 0;
 
     const totalBiaya = subtotal + totalOngkir + biayaGalonBaru;
-    const estimasiMenit = Math.round(15 + distanceKm * 3);
 
     res.json({
       success: true,
@@ -82,6 +61,8 @@ router.post('/calculate', async (req, res) => {
         radius_maksimal_km: maxRadius
       },
       jarak_km: distanceKm,
+      layanan_pengiriman: shipping.name,
+      jenis_tarif: 'Kurir depot internal; bukan tarif kurir eksternal.',
       di_luar_jangkauan: diLuarJangkauan,
       peringatan_jangkauan: diLuarJangkauan ? `Jarak (${distanceKm} km) melebihi batas layanan depot (${maxRadius} km).` : null,
       rincian_biaya: {
@@ -90,12 +71,11 @@ router.post('/calculate', async (req, res) => {
         subtotal: subtotal,
         tipe_galon: isBeliGalonBaru ? 'beli_galon_baru' : 'tukar_galon',
         biaya_galon_baru: biayaGalonBaru,
-        ongkir_dasar: ongkirDasar,
-        biaya_beban_volume: biayaBebanGalon,
+        ongkir_dasar: totalOngkir,
+        biaya_beban_volume: 0,
         total_ongkir: totalOngkir,
         total_bayar: totalBiaya
-      },
-      estimasi_pengantaran_menit: estimasiMenit
+      }
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });

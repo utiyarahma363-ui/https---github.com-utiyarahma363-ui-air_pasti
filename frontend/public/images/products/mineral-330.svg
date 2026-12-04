@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Air Mineral Botol 330 ml - 24 pcs (Demo) - ikon 3D animasi AIR PASTI">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eaf8ff"/></linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#b5e7f2" stop-opacity=".8"/><stop offset="1" stop-color="#38a8c2" stop-opacity=".72"/></linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8ce5f1"/><stop offset=".55" stop-color="#38a8c2"/><stop offset="1" stop-color="#176785"/></linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".4"><stop stop-color="#fff"/><stop offset=".48" stop-color="#c5e0e9"/><stop offset="1" stop-color="#7399aa"/></linearGradient>
+    <linearGradient id="base" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b5e7f2"/><stop offset="1" stop-color="#38a8c2"/></linearGradient>
+    <filter id="shadow" x="-35%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="15" stdDeviation="13" flood-color="#176785" flood-opacity=".22"/></filter>
+    <clipPath id="jugClip"><path d="M34 22h28v12c0 5 19 7 28 20 9 12 11 25 11 43v49c0 13-9 22-22 22H17c-13 0-22-9-22-22V97c0-18 2-31 11-43 9-13 28-15 28-20z"/></clipPath>
+  </defs>
+  <style>
+    @keyframes float { 0%,100% { transform: translateY(0) rotate(0deg) } 50% { transform: translateY(-7px) rotate(-1deg) } }
+    @keyframes glint { 0%,100% { opacity: .35 } 50% { opacity: .9 } }
+    .float { transform-box: fill-box; transform-origin: center; animation: float 4.2s ease-in-out infinite }
+    .glint { animation: glint 3s ease-in-out infinite }
+    @media (prefers-reduced-motion: reduce) { .float, .glint { animation: none } }
+  </style>
+  <rect width="512" height="512" rx="44" fill="url(#background)"/>
+  <circle cx="407" cy="116" r="38" fill="#b5e7f2" opacity=".28"/>
+  <circle cx="91" cy="349" r="24" fill="#ffc85b" opacity=".18"/>
+  <ellipse cx="256" cy="428" rx="150" ry="25" fill="#176785" opacity=".12"/>
+  <g filter="url(#shadow)"><g class="float">
+    <g transform="translate(96 142) scale(0.75)">
+    <path d="M38 20h24v13c0 5 17 7 24 18 7 10 9 22 9 38v57c0 13-8 21-21 21H26c-13 0-21-8-21-21V89c0-16 2-28 9-38 7-11 24-13 24-18z" fill="url(#glass)" stroke="#176785" stroke-width="3"/>
+    <path d="M7 99h82v47c0 13-8 21-21 21H26c-13 0-21-8-21-21z" fill="url(#water)"/>
+    <path d="M38 8h24v18H38z" fill="#ffc85b" stroke="#176785" stroke-width="2"/>
+    <path d="M18 72v61" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>
+  </g>
+    <g transform="translate(194 80) scale(1)">
+    <path d="M38 20h24v13c0 5 17 7 24 18 7 10 9 22 9 38v57c0 13-8 21-21 21H26c-13 0-21-8-21-21V89c0-16 2-28 9-38 7-11 24-13 24-18z" fill="url(#glass)" stroke="#176785" stroke-width="3"/>
+    <path d="M7 99h82v47c0 13-8 21-21 21H26c-13 0-21-8-21-21z" fill="url(#water)"/>
+    <path d="M38 8h24v18H38z" fill="#ffc85b" stroke="#176785" stroke-width="2"/>
+    <path d="M18 72v61" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>
+  </g>
+    <g transform="translate(307 151) scale(0.72)">
+    <path d="M38 20h24v13c0 5 17 7 24 18 7 10 9 22 9 38v57c0 13-8 21-21 21H26c-13 0-21-8-21-21V89c0-16 2-28 9-38 7-11 24-13 24-18z" fill="url(#glass)" stroke="#176785" stroke-width="3"/>
+    <path d="M7 99h82v47c0 13-8 21-21 21H26c-13 0-21-8-21-21z" fill="url(#water)"/>
+    <path d="M38 8h24v18H38z" fill="#ffc85b" stroke="#176785" stroke-width="2"/>
+    <path d="M18 72v61" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round"/>
+  </g>
+    <path d="M108 375h295" stroke="#176785" stroke-opacity=".14" stroke-width="9" stroke-linecap="round"/>
+  </g></g>
+  <path class="glint" d="M94 118c22-26 48-40 78-42" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>
+  <path d="M398 354c12 13 16 24 9 32-9 9-22 4-28-4-7-11 3-20 19-28z" fill="#fff" opacity=".55"/>
+</svg>

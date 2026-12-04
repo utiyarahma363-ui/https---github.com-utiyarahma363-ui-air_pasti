@@ -306,12 +306,22 @@ async function closeDatabase() {
   }
 }
 
+function getDatabaseStatus() {
+  return {
+    connected: isConnectedToMySQL && pool !== null,
+    host: dbConfig.host,
+    port: dbConfig.port,
+    database: dbConfig.database
+  };
+}
+
 module.exports = {
   dbConfig,
   initDatabase,
   query,
   transaction,
   closeDatabase,
+  getDatabaseStatus,
   memoryStore,
   isConnected: true
 };

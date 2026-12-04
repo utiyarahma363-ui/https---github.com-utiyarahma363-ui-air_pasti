@@ -111,7 +111,11 @@ router.get('/products', async (req, res) => {
              sp.payment_methods, sp.delivery_mode,
              d.nama_depot AS seller_name, d.kecamatan,
              d.latitude, d.longitude, d.radius_maksimal_km,
-             COALESCE((SELECT AVG(r.rating) FROM product_reviews r WHERE r.id_depot = d.id_depot), 0) AS rating
+             COALESCE((SELECT AVG(r.rating) FROM product_reviews r WHERE r.id_depot = d.id_depot), 0) AS rating,
+             COALESCE((SELECT SUM(t.jumlah_galon) FROM transaksi t
+                       WHERE t.id_depot = d.id_depot AND t.id_paket = p.id_paket
+                         AND t.status_bayar = 'lunas'
+                         AND t.kode_transaksi NOT LIKE 'DEMO-%'), 0) AS sold_quantity
       FROM seller_products sp
       JOIN paket_layanan p ON p.id_paket = sp.id_paket
       JOIN depot_penjual d ON d.id_depot = sp.id_depot
@@ -143,7 +147,7 @@ router.get('/reports', verifyToken, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Rentang tanggal laporan tidak valid (maksimal 366 hari).' });
     }
 
-    const conditions = ['t.created_at >= ?', 't.created_at < DATE_ADD(?, INTERVAL 1 DAY)'];
+    const conditions = ["t.kode_transaksi NOT LIKE 'DEMO-%'", 't.created_at >= ?', 't.created_at < DATE_ADD(?, INTERVAL 1 DAY)'];
     const params = [from, to];
     if (req.user.role === 'penjual') {
       const depots = await query('SELECT id_depot FROM depot_penjual WHERE id_user = ? LIMIT 1', [req.user.id_user]);
@@ -209,7 +213,7 @@ router.get('/dashboard', verifyToken, async (req, res) => {
       const [summary, products, orders] = await Promise.all([
         query(`SELECT COUNT(*) AS order_count,
                       COALESCE(SUM(CASE WHEN status_bayar = 'lunas' THEN total_bayar ELSE 0 END), 0) AS sales
-               FROM transaksi WHERE id_depot = ?`, [depot.id_depot]),
+               FROM transaksi WHERE id_depot = ? AND kode_transaksi NOT LIKE 'DEMO-%'`, [depot.id_depot]),
         query(`SELECT sp.id_product, sp.id_paket, sp.category, sp.image_url, sp.stock,
                       sp.promo_price, p.nama_paket AS name, p.harga AS price, p.satuan AS unit
                FROM seller_products sp JOIN paket_layanan p ON p.id_paket = sp.id_paket
@@ -218,25 +222,67 @@ router.get('/dashboard', verifyToken, async (req, res) => {
                FROM transaksi t JOIN users u ON u.id_user = t.id_user
                JOIN paket_layanan p ON p.id_paket = t.id_paket
                WHERE t.id_depot = ? AND t.sales_channel = 'online'
+                 AND t.kode_transaksi NOT LIKE 'DEMO-%'
                ORDER BY t.created_at DESC LIMIT 20`, [depot.id_depot])
       ]);
       return res.json({ success: true, role: req.user.role, depot, summary: summary[0], products, orders });
     }
 
+    if (req.user.role === 'kurir') {
+      const profiles = await query('SELECT * FROM courier_profiles WHERE id_user=? LIMIT 1', [req.user.id_user]);
+      const profile = profiles[0] || null;
+      if (!profile) return res.json({ success: true, role: req.user.role, courier_profile: null, summary: {}, assignments: [], applications: [] });
+      const [partners, assignments, applications, earnings] = await Promise.all([
+        query('SELECT COUNT(*) AS total FROM depot_couriers WHERE id_courier_profile=? AND status=\'active\'', [profile.id_courier_profile]),
+        query(`SELECT ca.*, t.kode_transaksi,d.nama_depot
+               FROM courier_assignments ca JOIN transaksi t ON t.id_transaksi=ca.id_transaksi
+               JOIN depot_penjual d ON d.id_depot=ca.id_depot
+               WHERE ca.id_courier_profile=? ORDER BY ca.created_at DESC LIMIT 20`, [profile.id_courier_profile]),
+        query(`SELECT ca.*, j.title,d.nama_depot
+               FROM courier_applications ca JOIN courier_jobs j ON j.id_job=ca.id_job
+               JOIN depot_penjual d ON d.id_depot=j.id_depot
+               WHERE ca.id_courier_profile=? ORDER BY ca.created_at DESC LIMIT 20`, [profile.id_courier_profile]),
+        query(`SELECT COALESCE(SUM(amount),0) AS total,
+                      SUM(CASE WHEN status='pending' THEN amount ELSE 0 END) AS pending,
+                      SUM(CASE WHEN status='paid' THEN amount ELSE 0 END) AS paid
+               FROM courier_earnings WHERE id_courier_profile=?`, [profile.id_courier_profile])
+      ]);
+      return res.json({
+        success: true,
+        role: req.user.role,
+        courier_profile: profile,
+        summary: {
+          depot_count: partners[0].total,
+          new_orders: assignments.filter((item) => item.status === 'offered').length,
+          active_deliveries: assignments.filter((item) => ['accepted', 'picked_up', 'on_delivery'].includes(item.status)).length,
+          completed_deliveries: assignments.filter((item) => item.status === 'delivered').length,
+          earnings_total: earnings[0].total,
+          earnings_pending: earnings[0].pending,
+          earnings_paid: earnings[0].paid
+        },
+        assignments,
+        applications
+      });
+    }
+
     if (req.user.role === 'admin') {
       const [sales, buyers, topProducts, topSellers, recentOrders, crisis, pendingDepots, pendingReturns, reports] = await Promise.all([
         query(`SELECT COALESCE(SUM(total_bayar), 0) AS sales,
-                      COUNT(*) AS paid_orders FROM transaksi WHERE status_bayar = 'lunas'`),
+                      COUNT(*) AS paid_orders FROM transaksi WHERE status_bayar = 'lunas'
+                        AND kode_transaksi NOT LIKE 'DEMO-%'`),
         query(`SELECT COUNT(*) AS buyers FROM users WHERE role = 'pembeli' AND is_active = 1`),
         query(`SELECT p.nama_paket AS name, SUM(t.jumlah_galon) AS quantity,
                       COUNT(*) AS orders FROM transaksi t
                JOIN paket_layanan p ON p.id_paket = t.id_paket
-               WHERE t.status_bayar = 'lunas' GROUP BY p.id_paket, p.nama_paket
+               WHERE t.status_bayar = 'lunas' AND t.kode_transaksi NOT LIKE 'DEMO-%'
+               GROUP BY p.id_paket, p.nama_paket
                ORDER BY quantity DESC LIMIT 5`),
         query(`SELECT d.nama_depot AS name, d.kecamatan,
                       COUNT(t.id_transaksi) AS orders,
                       COALESCE(SUM(CASE WHEN t.status_bayar = 'lunas' THEN t.total_bayar ELSE 0 END), 0) AS sales
                FROM depot_penjual d LEFT JOIN transaksi t ON t.id_depot = d.id_depot
+                 AND t.status_bayar = 'lunas'
+                 AND t.kode_transaksi NOT LIKE 'DEMO-%'
                GROUP BY d.id_depot ORDER BY sales DESC LIMIT 5`),
         query(`SELECT t.id_transaksi, t.kode_transaksi, t.total_bayar, t.status_bayar,
                       t.status_pengiriman, t.created_at, u.full_name AS buyer_name,
@@ -244,6 +290,7 @@ router.get('/dashboard', verifyToken, async (req, res) => {
                FROM transaksi t JOIN users u ON u.id_user = t.id_user
                JOIN depot_penjual d ON d.id_depot = t.id_depot
                JOIN paket_layanan p ON p.id_paket = t.id_paket
+               WHERE t.kode_transaksi NOT LIKE 'DEMO-%'
                ORDER BY t.created_at DESC LIMIT 200`),
         query(`SELECT tingkat_krisis, COUNT(*) AS total FROM titik_prioritas GROUP BY tingkat_krisis`),
         query(`SELECT d.id_depot, d.nama_depot, d.kecamatan, u.full_name, u.email
@@ -255,7 +302,7 @@ router.get('/dashboard', verifyToken, async (req, res) => {
                ORDER BY r.created_at ASC`),
         query('SELECT * FROM laporan_krisis_warga ORDER BY created_at DESC LIMIT 50')
       ]);
-      const allOrders = await query('SELECT COUNT(*) AS total FROM transaksi');
+      const allOrders = await query("SELECT COUNT(*) AS total FROM transaksi WHERE kode_transaksi NOT LIKE 'DEMO-%'");
       return res.json({
         success: true,
         role: req.user.role,
@@ -425,6 +472,78 @@ router.post('/addresses', verifyToken, ROLES.buyer, async (req, res) => {
       );
     });
     return res.status(201).json({ success: true, id_address: result[0].insertId });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.get('/cart', verifyToken, ROLES.buyer, async (req, res) => {
+  try {
+    const rows = await query(`
+      SELECT c.id_cart, c.quantity, sp.id_product, sp.stock, sp.promo_price,
+             p.nama_paket AS name, p.harga AS price, p.satuan AS unit,
+             d.nama_depot AS seller_name, d.kecamatan
+      FROM shopping_carts c
+      JOIN seller_products sp ON sp.id_product = c.id_product
+      JOIN paket_layanan p ON p.id_paket = sp.id_paket
+      JOIN depot_penjual d ON d.id_depot = sp.id_depot
+      WHERE c.id_user = ? AND sp.is_active = 1 AND d.status_verifikasi = 'verified'
+      ORDER BY c.updated_at DESC
+    `, [req.user.id_user]);
+    return res.json({ success: true, count: rows.length, data: rows });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.post('/cart/:productId', verifyToken, ROLES.buyer, async (req, res) => {
+  try {
+    const quantity = Number(req.body.quantity || 1);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      return res.status(400).json({ success: false, message: 'Jumlah keranjang harus antara 1 dan 50.' });
+    }
+    const products = await query(`
+      SELECT sp.id_product, sp.stock
+      FROM seller_products sp
+      JOIN depot_penjual d ON d.id_depot = sp.id_depot
+      WHERE sp.id_product = ? AND sp.is_active = 1 AND d.status_verifikasi = 'verified'
+    `, [req.params.productId]);
+    if (!products[0]) return res.status(404).json({ success: false, message: 'Produk tidak tersedia.' });
+    if (Number(products[0].stock) < quantity) {
+      return res.status(409).json({ success: false, message: 'Stok produk tidak mencukupi.' });
+    }
+    await query(`
+      INSERT INTO shopping_carts (id_user, id_product, quantity)
+      VALUES (?, ?, ?)
+      ON DUPLICATE KEY UPDATE quantity = LEAST(quantity + VALUES(quantity), 50)
+    `, [req.user.id_user, req.params.productId, quantity]);
+    return res.status(201).json({ success: true, message: 'Produk ditambahkan ke keranjang.' });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.patch('/cart/:productId', verifyToken, ROLES.buyer, async (req, res) => {
+  try {
+    const quantity = Number(req.body.quantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+      return res.status(400).json({ success: false, message: 'Jumlah keranjang harus antara 1 dan 50.' });
+    }
+    const result = await query(
+      'UPDATE shopping_carts SET quantity = ? WHERE id_user = ? AND id_product = ?',
+      [quantity, req.user.id_user, req.params.productId]
+    );
+    if (!result.affectedRows) return res.status(404).json({ success: false, message: 'Produk tidak ada di keranjang.' });
+    return res.json({ success: true });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/cart/:productId', verifyToken, ROLES.buyer, async (req, res) => {
+  try {
+    await query('DELETE FROM shopping_carts WHERE id_user = ? AND id_product = ?', [req.user.id_user, req.params.productId]);
+    return res.json({ success: true });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }

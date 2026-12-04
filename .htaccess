@@ -5,7 +5,6 @@
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-
     # Izinkan CORS untuk request API jika diakses dari port berbeda
     <IfModule mod_headers.c>
         Header set Access-Control-Allow-Origin "*"
@@ -18,7 +17,20 @@
         Require all denied
     </FilesMatch>
 
-    # Jika request langsung ke root folder, arahkan ke index.php
+    # Keep application source and configuration files out of the web root.
+    RewriteRule ^(?:backend|migrations|node_modules|src|routes|tests|config|frontend/src|frontend/node_modules)(?:/|$) - [F,NC,L]
+
+    # Serve compiled Vite assets from the existing frontend build directory.
+    RewriteRule ^(assets|images)/(.*)$ frontend/dist/$1/$2 [L]
+
+    # Let Apache serve existing files and directories normally.
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # React owns non-file routes such as /admin; index.php serves the built app.
+    RewriteRule ^ index.php [L]
+
     DirectoryIndex index.php public/index.html
 </IfModule>
 

@@ -8,7 +8,11 @@
     "dev": "node --watch server.js",
     "test": "node tests/api.test.js && node tests/app.test.js",
     "create-admin": "node scripts/create-admin.js",
-    "seed:demo": "node scripts/seed-demo.js"
+    "seed:demo": "node scripts/seed-demo.js",
+    "check:product-images": "node scripts/check-product-images.js",
+    "migrate:courier": "node scripts/migrate-courier.js",
+    "migrate:admin-activity": "node scripts/migrate-admin-activity.js",
+    "cleanup:courier-test": "node scripts/cleanup-courier-test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

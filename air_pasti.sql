@@ -260,13 +260,27 @@ CREATE TABLE IF NOT EXISTS `users` (
   `phone_number` VARCHAR(30) NOT NULL,
   `email` VARCHAR(190) NOT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
-  `role` ENUM('pembeli', 'penjual', 'admin') NOT NULL DEFAULT 'pembeli',
+  `role` ENUM('pembeli', 'penjual', 'kurir', 'admin') NOT NULL DEFAULT 'pembeli',
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id_user`),
   UNIQUE KEY `uq_users_phone` (`phone_number`),
   UNIQUE KEY `uq_users_email` (`email`),
   KEY `idx_users_role_active` (`role`, `is_active`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `admin_activity_logs` (
+  `id_activity` BIGINT NOT NULL AUTO_INCREMENT,
+  `admin_user_id` INT DEFAULT NULL,
+  `admin_name` VARCHAR(150) NOT NULL,
+  `method` VARCHAR(10) NOT NULL,
+  `resource` VARCHAR(255) NOT NULL,
+  `status_code` SMALLINT UNSIGNED NOT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id_activity`),
+  KEY `idx_admin_activity_created` (`created_at`),
+  KEY `idx_admin_activity_user` (`admin_user_id`),
+  CONSTRAINT `fk_admin_activity_user` FOREIGN KEY (`admin_user_id`) REFERENCES `users` (`id_user`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `depot_penjual` (
