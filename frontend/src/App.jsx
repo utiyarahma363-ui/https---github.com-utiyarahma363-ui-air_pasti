@@ -256,21 +256,23 @@ function AuthDialog({ onClose, onSignedIn }) {
   </div>;
 }
 
-function ProductCard({ product, user, onOrder, onChat, onOpenDetails }) {
+function ProductCard({ product, user, onOrder, onChat, onOpenDetails, onWishlist }) {
   const price = product.promo_price == null ? product.price : product.promo_price;
-  return <article className="flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-panel transition duration-200 hover:-translate-y-1 hover:border-sky-200 hover:shadow-lg">
+  return <article className="group flex overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_6px_20px_rgba(15,42,67,.06)] transition duration-200 hover:-translate-y-1 hover:border-sky-200 hover:shadow-[0_12px_28px_rgba(15,42,67,.12)]">
     <div className="flex w-full flex-col">
-    <button type="button" onClick={() => onOpenDetails(product)} aria-label={`Lihat detail ${product.name}`} className="focus-ring relative block h-48 w-full overflow-hidden bg-gradient-to-br from-sky-50 to-water/70 text-left">
+    <button type="button" onClick={() => onOpenDetails(product)} aria-label={`Lihat detail ${product.name}`} className="focus-ring relative block h-44 w-full overflow-hidden bg-gradient-to-br from-sky-50 to-water/70 text-left sm:h-48">
       <img src={getProductImageUrl(product)} alt={product.name} loading="lazy" decoding="async" width="800" height="600" className="h-full w-full object-cover transition duration-300 hover:scale-105" />
-      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-semibold text-prussian shadow-sm">{product.category}</span>
+      <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-prussian shadow-sm">{product.category || 'Produk air'}</span>
+      {product.promo_price != null && Number(product.promo_price) < Number(product.price) && <span className="absolute right-3 top-3 rounded-full bg-red-500 px-2 py-1 text-[10px] font-bold text-white">HEMAT</span>}
       {product.seller_name?.includes('(Demo)') && <span className="absolute bottom-3 left-3 rounded-full bg-slate-900/75 px-2.5 py-1 text-[10px] font-bold text-white">DEMO</span>}
+      {user?.role === 'pembeli' && <span role="button" tabIndex={0} onClick={(event) => { event.stopPropagation(); onWishlist(product); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.stopPropagation(); onWishlist(product); } }} className="absolute bottom-3 right-3 grid h-9 w-9 place-items-center rounded-full bg-white/95 text-prussian shadow-md transition hover:scale-105 hover:text-red-500" aria-label={`Simpan ${product.name}`}><Heart size={17} /></span>}
     </button>
     <div className="flex flex-1 flex-col p-4">
       <div className="flex items-start justify-between gap-2"><button type="button" onClick={() => onOpenDetails(product)} className="focus-ring rounded text-left font-bold leading-snug text-prussian hover:text-aqua-600">{product.name}</button>{product.seller_name?.includes('(Demo)') ? <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-600">DEMO</span> : <BadgeCheck size={18} className="shrink-0 text-emerald-700" aria-label="Depot terverifikasi" />}</div>
       <p className="mt-1 text-sm text-slate-500">{product.seller_name} · {product.kecamatan}</p>
       <p className="mt-3 line-clamp-2 min-h-10 text-sm text-slate-600">{product.description || 'Produk air bersih dari depot mitra Bangka.'}</p>
       <button type="button" onClick={() => onOpenDetails(product)} className="focus-ring mt-2 inline-flex w-fit items-center gap-1 text-xs font-bold text-aqua-600 hover:text-prussian">Lihat detail <ArrowRight size={14} /></button>
-      <div className="mt-auto pt-4"><div className="flex items-end justify-between gap-2"><div><p className="text-xl font-bold text-aqua-600">{money(price)}</p><p className="text-xs text-slate-500">{product.unit} · stok {product.stock}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span></div>
+      <div className="mt-auto pt-4"><div className="flex items-end justify-between gap-2"><div><p className="text-xl font-bold text-aqua-600">{money(price)}</p>{product.promo_price != null && Number(product.promo_price) < Number(product.price) && <p className="-mt-1 text-[11px] text-slate-400 line-through">{money(product.price)}</p>}<p className="mt-1 text-xs text-slate-500">{product.unit} · stok {product.stock}</p></div><span className="rounded-full bg-amber-50 px-2 py-1 text-sm font-semibold text-amber-700">★ {Number(product.rating || 0).toFixed(1)}</span></div>
       <div className="mt-3 grid grid-cols-2 gap-2"><Button onClick={() => onOrder(product)} disabled={product.stock < 1} className="bg-aqua-600 text-prussian hover:bg-aqua-500"><ShoppingBag size={16} />Pesan</Button>{user?.role === 'pembeli' && <Button variant="secondary" onClick={() => onChat(product)}><MessageCircle size={16} />Chat</Button>}</div></div>
     </div>
     </div>
@@ -494,6 +496,7 @@ export default function App() {
   const [delivery, setDelivery] = useState('');
   const [sellerType, setSellerType] = useState('');
   const [minRating, setMinRating] = useState('');
+  const [sort, setSort] = useState('recommended');
   const [notice, setNotice] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [detailProduct, setDetailProduct] = useState(null);
@@ -523,7 +526,8 @@ export default function App() {
     }
   }, [selectedProduct, user]);
 
-  const filtered = useMemo(() => products.filter((p) => {
+  const filtered = useMemo(() => {
+    const matches = products.filter((p) => {
     const text = `${p.name} ${p.seller_name} ${p.description || ''}`.toLowerCase();
     const price = Number(p.promo_price ?? p.price);
     return text.includes(search.toLowerCase()) && (!category || p.category === category)
@@ -532,7 +536,21 @@ export default function App() {
       && (!sellerType || p.seller_type === sellerType)
       && (!minRating || Number(p.rating) >= Number(minRating))
       && Number.isFinite(price);
-  }), [products, search, category, payment, delivery, sellerType, minRating]);
+    });
+    return [...matches].sort((a, b) => {
+      const priceA = Number(a.promo_price ?? a.price);
+      const priceB = Number(b.promo_price ?? b.price);
+      if (sort === 'lowest') return priceA - priceB;
+      if (sort === 'highest') return priceB - priceA;
+      if (sort === 'rating') return Number(b.rating || 0) - Number(a.rating || 0);
+      if (sort === 'promo') {
+        const discountA = Number(a.price || 0) - Number(a.promo_price ?? a.price);
+        const discountB = Number(b.price || 0) - Number(b.promo_price ?? b.price);
+        return discountB - discountA;
+      }
+      return 0;
+    });
+  }, [products, search, category, payment, delivery, sellerType, minRating, sort]);
 
   async function saveWishlist(product) {
     if (!user) return setShowAuth(true);
@@ -618,20 +636,21 @@ export default function App() {
       </div>}
 
       {page === 'katalog' && <div className="space-y-6">
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-prussian via-[#194c69] to-[#2e7993] px-6 py-8 text-white sm:px-8">
-          <div className="absolute -right-16 -top-20 h-52 w-52 rounded-full border-[32px] border-white/5"></div>
-          <div className="relative max-w-xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-sky-200">Marketplace AIR PASTI</p><h1 className="mt-2 text-3xl font-bold">Air bersih langsung dari depot terverifikasi</h1><p className="mt-3 text-sm text-sky-100">Pesan galon, layanan filter, pengeboran, atau ambil langsung dari depot terdekat.</p></div>
-          <label className="relative mt-6 block max-w-2xl"><Search className="absolute left-4 top-3.5 text-slate-400" size={19} /><input className="focus-ring h-12 w-full rounded-xl border-0 bg-white pl-12 pr-4 text-prussian shadow-lg placeholder:text-slate-400" placeholder="Cari produk, depot, atau kecamatan" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-prussian via-[#194c69] to-[#2e7993] px-5 py-6 text-white sm:px-8 sm:py-8">
+          <div className="absolute -right-14 -top-20 h-52 w-52 rounded-full border-[32px] border-white/5"></div>
+          <div className="relative max-w-2xl"><p className="text-xs font-bold uppercase tracking-[.2em] text-sky-200">Marketplace AIR PASTI</p><h1 className="mt-2 text-2xl font-bold leading-tight sm:text-3xl">Air bersih langsung dari depot terverifikasi</h1><p className="mt-2 text-sm text-sky-100">Pesan galon, paket langganan, pengeboran, atau layanan filter.</p></div>
+          <label className="relative mt-5 block max-w-3xl"><Search className="absolute left-4 top-3.5 text-slate-400" size={19} /><input className="focus-ring h-12 w-full rounded-xl border-0 bg-white pl-12 pr-4 text-prussian shadow-lg placeholder:text-slate-400" placeholder="Cari produk, depot, atau kecamatan" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
         </section>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[
-          ['Galon isi ulang', 'Depo & AMDK', Droplets],
-          ['Pengeboran', 'Sumur bor', Box],
-          ['Filter air', 'Perawatan', ShieldCheck],
-          ['Terdekat', 'Lihat depot', MapPin]
-        ].map(([label, note, Icon]) => <button key={label} onClick={() => { if (label === 'Terdekat') setPage('peta'); }} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-200 hover:shadow-md"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-prussian"><Icon size={21} /></span><span><b className="block text-sm text-prussian">{label}</b><span className="text-xs text-slate-500">{note}</span></span></button>)}</section>
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm font-semibold uppercase tracking-wider text-muted">Rekomendasi untuk Anda</p><h2 className="mt-1 text-2xl font-bold text-prussian">Produk & depot air bersih</h2></div><div className="grid grid-cols-2 gap-2 sm:flex"><select className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Semua kategori</option>{[...new Set(products.map((p) => p.category))].map((c) => <option key={c}>{c}</option>)}</select><select className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={minRating} onChange={(e) => setMinRating(e.target.value)}><option value="">Semua penilaian</option><option value="4">4★ ke atas</option><option value="3">3★ ke atas</option></select></div></div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><select aria-label="Metode pembayaran" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">Semua pembayaran</option><option value="transfer_bank">Transfer</option><option value="qris">QRIS</option><option value="e_wallet">Dompet digital</option><option value="cod">COD</option></select><select aria-label="Metode pengiriman" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={delivery} onChange={(e) => setDelivery(e.target.value)}><option value="">Semua pengiriman</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select><select aria-label="Tipe penjual" className="focus-ring rounded-xl border border-slate-200 bg-white px-3 py-2.5" value={sellerType} onChange={(e) => setSellerType(e.target.value)}><option value="">Semua tipe penjual</option><option value="depot_isi_ulang">Depot isi ulang</option><option value="amdk">AMDK</option><option value="pengeboran">Pengeboran</option><option value="filter">Filter air</option></select></div>
-        {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={openCheckout} onChat={openProductChat} onOpenDetails={setDetailProduct} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk aktif</h2><p className="mt-1 text-sm text-slate-500">Produk muncul setelah depot terverifikasi dan menambahkan katalog.</p></Panel>}
+          ['Galon isi ulang', 'Isi ulang', Droplets, 'galon-isi-ulang'],
+          ['Pengeboran', 'Sumur bor', Box, 'sumur-bor'],
+          ['Filter air', 'Perawatan', ShieldCheck, 'filter-air'],
+          ['Paket langganan', 'Bulanan', PackageCheck, 'paket-langganan']
+        ].map(([label, note, Icon, value]) => <button key={label} onClick={() => setCategory(category === value ? '' : value)} className={`flex min-h-20 items-center gap-3 rounded-2xl border p-3 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${category === value ? 'border-sky-400 bg-sky-50 ring-2 ring-sky-100' : 'border-slate-200 bg-white hover:border-sky-200'}`}><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-prussian"><Icon size={21} /></span><span className="min-w-0"><b className="block text-sm text-prussian">{label}</b><span className="text-xs text-slate-500">{note}</span></span></button>)}</section>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-muted">Rekomendasi untuk Anda</p><h2 className="mt-1 text-2xl font-bold text-prussian">Produk & depot air bersih</h2></div><div className="grid grid-cols-2 gap-2 sm:flex"><select className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Semua kategori</option>{[...new Set(products.map((p) => p.category).filter(Boolean))].map((c) => <option key={c}>{c}</option>)}</select><select className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={sort} onChange={(e) => setSort(e.target.value)}><option value="recommended">Rekomendasi</option><option value="lowest">Harga terendah</option><option value="highest">Harga tertinggi</option><option value="rating">Penilaian tertinggi</option><option value="promo">Promo terbaik</option></select></div></div>
+        <div className="grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-4"><select aria-label="Metode pembayaran" className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={payment} onChange={(e) => setPayment(e.target.value)}><option value="">Semua pembayaran</option><option value="transfer_bank">Transfer</option><option value="qris">QRIS</option><option value="e_wallet">Dompet digital</option><option value="cod">COD</option></select><select aria-label="Metode pengiriman" className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={delivery} onChange={(e) => setDelivery(e.target.value)}><option value="">Semua pengiriman</option><option value="kurir_depot">Kurir depot</option><option value="ambil_di_depot">Ambil di depot</option></select><select aria-label="Tipe penjual" className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={sellerType} onChange={(e) => setSellerType(e.target.value)}><option value="">Semua tipe penjual</option><option value="depot_isi_ulang">Depot isi ulang</option><option value="amdk">AMDK</option><option value="pengeboran">Pengeboran</option><option value="filter">Filter air</option></select><select aria-label="Penilaian" className="focus-ring min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm" value={minRating} onChange={(e) => setMinRating(e.target.value)}><option value="">Semua penilaian</option><option value="4">4★ ke atas</option><option value="3">3★ ke atas</option></select></div>
+        {(search || category || payment || delivery || sellerType || minRating) && <div className="flex flex-wrap items-center gap-2 text-xs"><span className="font-semibold text-slate-500">Filter aktif:</span>{search && <span className="rounded-full bg-sky-50 px-3 py-1.5 text-prussian">Cari: {search}</span>}{category && <span className="rounded-full bg-sky-50 px-3 py-1.5 text-prussian">{category}</span>}<button type="button" onClick={() => { setSearch(''); setCategory(''); setPayment(''); setDelivery(''); setSellerType(''); setMinRating(''); }} className="font-bold text-red-600 hover:underline">Hapus semua</button></div>}
+        {filtered.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filtered.map((p) => <ProductCard key={p.id_product} product={p} user={user} onOrder={openCheckout} onChat={openProductChat} onOpenDetails={setDetailProduct} onWishlist={saveWishlist} />)}</div> : <Panel className="py-12 text-center"><Store className="mx-auto text-muted" size={32} /><h2 className="mt-3 text-lg font-bold text-prussian">Belum ada produk yang cocok</h2><p className="mt-1 text-sm text-slate-500">Coba kata kunci atau filter yang berbeda.</p><Button variant="secondary" className="mt-4" onClick={() => { setSearch(''); setCategory(''); setPayment(''); setDelivery(''); setSellerType(''); setMinRating(''); }}>Hapus filter</Button></Panel>}
       </div>}
       {page === 'kualitas' && <WaterQuality depots={depots} />}
       {page === 'lapor' && <CrisisReport onNotice={setNotice} />}
